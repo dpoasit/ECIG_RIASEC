@@ -1,0 +1,11 @@
+#fan-destinations[hidden] { display: none; }
+#fan-destinations { position: fixed; inset: 0; z-index: 32; display: grid; place-items: center; padding: 18px; background: #03090db8; }
+#fan-destinations > article { width: min(680px,100%); max-height: 88vh; overflow: auto; padding: 28px; border: 1px solid #de695c; background: #10191e; box-shadow: 0 0 60px #b632231a; }
+#fan-destinations h2 { color: #f3ede5; font-size: 26px; margin: 12px 0; }
+#fan-destinations p { color: #c0c9c6; line-height: 1.7; }
+.fan-destination-cards { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; margin: 20px 0; }
+.fan-destination-cards button { padding: 18px; text-align: left; border: 1px solid #8f655c; background: #162227; color: #e8e8dd; }
+.fan-destination-cards button:hover,.fan-destination-cards button:focus-visible { border-color: #ff9b78; background: #362321; }
+.fan-destination-cards button b,.fan-destination-cards button small { display: block; margin: 6px 0; }
+.fan-destination-cards button:last-child { grid-column: 1 / -1; }
+@media(max-width:520px) { #fan-destinations > article { padding: 16px; } .fan-destination-cards { grid-template-columns: 1fr; } }

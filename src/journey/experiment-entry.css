@@ -1,0 +1,12 @@
+#experiment-entry{width:min(540px,calc(100vw - 40px));box-sizing:border-box;background:#0c171c;color:#e3e8de;border:1px solid #c2ab5d;padding:32px;font-family:system-ui}
+#experiment-entry::backdrop{background:#020608db;backdrop-filter:blur(7px)}
+#experiment-entry small{color:#dbc466;letter-spacing:2px;font-size:11px}
+#experiment-entry h2{font-size:25px;margin:22px 0}
+#experiment-entry label{display:block;font-size:14px;margin-bottom:12px}
+#experiment-entry input{box-sizing:border-box;width:100%;padding:14px;background:#071014;border:1px solid #8e995e;color:#f1eed9;font:16px system-ui}
+#experiment-entry p{font-size:13px;line-height:1.8;color:#acbcb6}
+#experiment-entry .entry-error{color:#ffa484;min-height:22px}
+#experiment-entry form>div{display:flex;justify-content:flex-end;gap:12px}
+#experiment-entry button{padding:11px 22px;background:#1b292d;border:1px solid #8f8450;color:#e6dfc1;cursor:pointer}
+#experiment-entry button[type=submit]{background:#5a4b29;border-color:#e3c566}
+#experiment-entry button:disabled{opacity:.5;cursor:wait}

@@ -1,0 +1,35 @@
+/* System pause controls must remain usable above a career task modal. */
+#system-dialog:not([hidden]),
+#paused:not([hidden]) {
+  z-index: 40;
+}
+
+/* Shared task hierarchy: emphasize instructions, never the correct answer. */
+#career-panel .career-status > span { font-size: 15px; font-weight: 700; color: #e7efed; }
+#career-panel :is(.conclusion-panel,.routine-tools,.creative-tools,.decision-tools,.game-tools) > h2 {
+  font-size: clamp(21px,1.8vw,26px); line-height: 1.5; color: #f1f5f1; font-weight: 800;
+}
+#career-panel :is(.conclusion-panel,.routine-tools,.creative-tools,.decision-tools,.game-tools) > h2 + p {
+  padding: 12px 14px; border-left: 3px solid var(--career-accent); background: #1c303740;
+  color: #d9e5df; font-size: 15px; line-height: 1.8;
+}
+#career-panel :is(.work-order,.panel-label) { font-size: 13px; font-weight: 700; }
+#career-panel :is(.analysis-choices,.routine-choices,.creative-choices,.decision-choices) button b { font-size: 16px; line-height: 1.6; }
+#career-panel :is(.analysis-choices,.routine-choices,.creative-choices,.decision-choices) button i { font-size: 13px; color: #b8c9cc; line-height: 1.6; }
+#career-panel .experiment-preview { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 16px 18px; border: 1px solid #7899ae; background: #182b354d; }
+#career-panel .experiment-preview small { width: 92px; line-height: 1.7; color: #cedde5; }
+#career-panel .experiment-preview span { flex: 1; border-left: 1px solid #66808b; padding-left: 14px; }
+#career-panel .experiment-preview b { display: block; font-size: 13px; color: #b7cbd6; }
+#career-panel .experiment-preview strong { display: block; margin-top: 5px; font-size: 23px; color: #eef5f8; }
+#career-panel .registry-rule { border: 2px solid var(--career-accent); background: #123039; box-shadow: 0 0 20px #1ec9d71a; flex-wrap: wrap; }
+#career-panel .registry-rule b { font-size: 19px; color: #f0ffff; }
+#career-panel .registry-rule em { font-size: 13px; padding: 7px 10px; color: #d2fbff; border-color: #5c9ea5; }
+#career-panel .record-card { opacity: 1; border: 2px solid var(--career-accent); }
+#career-panel .service-board { min-height: 360px; }
+#career-panel .allocation-links { position: absolute; inset: 104px 28px 215px; width: calc(100% - 56px); height: calc(100% - 319px); overflow: visible; }
+#career-panel .allocation-links line { stroke: var(--career-accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+#career-panel .game-workbench > h2 { font-size: clamp(21px,1.8vw,26px); line-height: 1.5; color: #f1f5f1; font-weight: 800; }
+#career-panel .game-workbench > h2 + p { font-size: 15px; line-height: 1.8; color: #d9e5df; border-left: 3px solid var(--career-accent); padding: 12px 14px; background: #1c303740; }
+#career-panel .game-node b { font-size: 15px; line-height: 1.5; }
+#career-panel .tool-choices button b { font-size: 16px; line-height: 1.6; }
+#career-panel .tool-choices button i { font-size: 13px; line-height: 1.6; color: #b8c9cc; }

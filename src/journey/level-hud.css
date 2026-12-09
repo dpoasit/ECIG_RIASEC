@@ -1,0 +1,27 @@
+.legacy-hud { display:none !important; }
+#level-hud { position:fixed; inset:0; z-index:5; pointer-events:none; color:#e3e9e5; font-family:system-ui,sans-serif; }
+#level-hud[hidden], .level-menu[hidden], #level-hud button[hidden] { display:none; }
+.level-heading { position:absolute; top:30px; left:34px; max-width:min(440px,56vw); text-shadow:0 2px 8px #000; }
+.level-heading strong { display:block; font-size:clamp(19px,1.8vw,27px); font-weight:500; letter-spacing:2px; }
+.level-heading b { color:var(--hud-accent); }
+.level-heading span { display:block; color:#d3d5cf; margin-top:8px; font-size:13px; letter-spacing:2px; }
+.level-heading p { margin:12px 0 0; font-size:13px; color:#a8b7af; line-height:1.6; }
+.level-pause { position:absolute; right:34px; top:30px; }
+#level-hud button { pointer-events:auto; }
+#level-hud #pause { display:flex; align-items:center; gap:12px; background:none; border:0; padding:0; color:#e3e9e5; }
+#level-hud kbd { display:inline-grid; place-items:center; min-width:32px; height:32px; padding:0 8px; border:1px solid var(--hud-accent); border-radius:5px; background:#080e10d9; color:#e4e8df; font:13px system-ui; }
+.level-controls { position:absolute; bottom:28px; left:34px; display:flex; align-items:center; gap:7px; }
+.level-controls span { margin:0 16px 0 4px; font-size:13px; color:#c7cdbf; }
+.level-note { position:absolute; right:34px; bottom:28px; max-width:430px; margin:0; font-size:12px; line-height:1.7; text-align:right; color:#a9b9ae; text-shadow:0 2px 6px #000; }
+#level-hud .level-interaction { position:absolute; display:flex; align-items:center; gap:10px; transform:translate(-50%,-100%); max-width:300px; padding:9px 14px 9px 10px; border:1px solid var(--hud-accent); border-radius:7px; background:#091114eb; color:#e3e9e5; font:14px system-ui; box-shadow:0 8px 22px #0008; }
+.level-interaction::after { content:'';position:absolute;left:22px;bottom:-9px;width:1px;height:8px;background:var(--hud-accent); }
+.level-menu-buttons { display:flex; gap:9px; flex-wrap:wrap; margin-top:18px; }
+.level-menu button { font-size:13px; border-color:var(--hud-accent); }
+.level-menu details { margin-top:18px; color:#a9b8af; font-size:13px; line-height:1.8; }
+.level-menu summary { cursor:pointer; color:var(--hud-accent); }
+.level-menu details p { font-size:13px; }
+#system-dialog, #paused { z-index:40; }
+#system-dialog > :first-child, #paused > :first-child { max-height:calc(100dvh - 32px); overflow:auto; border-color:var(--hud-accent); }
+@media(max-width:900px),(max-height:550px) { .level-heading {top:16px;left:18px;max-width:45vw}.level-heading strong{font-size:17px}.level-heading p,.level-heading span{font-size:11px}.level-pause{top:16px;right:18px}.level-controls{left:18px;bottom:18px}.level-note{right:18px;bottom:18px;max-width:35vw;font-size:11px} }
+@media(pointer:coarse){.level-controls{display:none}.level-note{bottom:76px}}
+@media(pointer:fine){body:has(#level-hud) .touch{display:none !important}}

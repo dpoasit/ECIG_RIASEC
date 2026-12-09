@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-*/
+desktop/dist/
+test-results/
+playwright-report/
+.env*
+*.tsbuildinfo
+实验数据/
+用户测试结果/
+deliverable-windows/
+*.zip
+*.mp4
