@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>方舟供能 · 合成演练</title>
+  <link rel="stylesheet" href="/style.css" />
+  <main>
+    <header>
+      <b>工作活动兴趣研究</b><small>内部演练　仅使用虚构信息</small
+      ><strong id="clock"></strong>
+    </header>
+    <article id="app"></article>
+    <footer id="foot"></footer>
+    <div id="msg" role="status"></div>
+  </main>
+  <script src="/forms.js"></script>
+  <script src="/play.js"></script>
+  <script>
+    const $ = (x) => document.getElementById(x),
+      app = $("app"),
+      esc = (x) =>
+        String(x ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+    let s,
+      c,
+      key = sessionStorage.v2 || "",
+      role = location.pathname.slice(1),
+      queue = Promise.resolve(),
+      x = 50,
+      y = 50,
+      moving = false;
+    async function api(path, p = {}) {
+      let r = await fetch("/" + path, {
+        method: "POST",
+        headers: { authorization: key, "content-type": "application/json" },
+        body: JSON.stringify(p),
+      });
+      let v = await r.json();
+      if (!r.ok) throw Error(v.error);
+      return v;
+    }
+    const btn = (t, fn) =>
+        '<button onclick="' + esc(fn) + '">' + esc(t) + "</button>",
+      go = (t, a, p = {}) =>
+        btn(t, "act(" + JSON.stringify(a) + "," + JSON.stringify(p) + ")");
+    function act(action, p = {}, quiet = false) {
+      const stage = s.stage;
+      queue = queue
+        .then(async () => {
+          if (stage !== s.stage) return;
+          if (action === "practice" && p.part === 4) {
+            x = y = 50;
+            cancelAnimationFrame(moving);
+          }
+          let v = await api("in", { action, ...p, rev: s.rev });
+          s = v;
+          $("msg").textContent = "已保存";
+          if (!quiet || stage !== v.stage) render();
+          else if (action === "form") updateCount();
+          if (action === "step" && p.step === v.step)
+            $("msg").textContent = "请再对照面板中的线索，调整你的操作。";
+        })
+        .catch((e) => {
+          $("msg").textContent = "保存失败，请保留当前页面并重试。" + e.message;
+        });
+      return queue;
+    }
+    function position() {
+      if (!$("bot")) return;
+      $("bot").style.left = x + "%";
+      $("bot").style.top = y + "%";
+      if ($("bench")) {
+        document.querySelector("#nextPractice").disabled = !near(1);
+        $("bench").classList.toggle("near", near(1));
+        return;
+      }
+      c.task.options.forEach((o, i) =>
+        $(o.activity_id).classList.toggle("near", near(i)),
+      );
+    }
+    function near(i) {
+      return Math.hypot(x - (i % 2 ? 77 : 23), y - (i > 1 ? 73 : 27)) < 13;
+    }
+    function move(a, b) {
+      if (!$("bot")) return;
+      cancelAnimationFrame(moving);
+      let d = Math.hypot(a - x, b - y);
+      if (d < 1) return;
+      x += (a - x) / d;
+      y += (b - y) / d;
+      position();
+      moving = requestAnimationFrame(() => move(a, b));
+    }
+    function visit(i, e) {
+      e.stopPropagation();
+      if ($("bot") && !near(i)) {
+        move(i % 2 ? 77 : 23, i > 1 ? 73 : 27);
+        $("msg").textContent = "到达后再次点击查看";
+        return;
+      }
+      act("open", { id: c.task.options[i].activity_id });
+    }
+    onkeydown = (e) => {
+      if (e.key === "Escape" && s?.stage === "task" && s.open && !s.chosen)
+        return act("back");
+      if ($("bot") && e.key.toLowerCase() === "e")
+        return document.querySelector(".near")?.click();
+      if ($("bot") && "wasd".includes(e.key.toLowerCase()))
+        return move(
+          Math.max(
+            3,
+            Math.min(97, x + ({ a: -8, d: 8 }[e.key.toLowerCase()] || 0)),
+          ),
+          Math.max(
+            3,
+            Math.min(97, y + ({ w: -8, s: 8 }[e.key.toLowerCase()] || 0)),
+          ),
+        );
+      if ($("bot") && e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        move(
+          Math.min(
+            98,
+            Math.max(2, x + ({ ArrowLeft: -6, ArrowRight: 6 }[e.key] || 0)),
+          ),
+          Math.min(
+            98,
+            Math.max(2, y + ({ ArrowUp: -6, ArrowDown: 6 }[e.key] || 0)),
+          ),
+        );
+      }
+    };
+    async function admin(path, p = {}) {
+      try {
+        let v = await api(path, p);
+        if (path === "materials") {
+          $("panel").innerHTML =
+            "<h2>研究材料设置</h2>保存后用于新场次。" +
+            v.fields
+              .map(
+                (f, i) =>
+                  "<label>" +
+                  f +
+                  '<input class="material" value="' +
+                  esc(v.materials[i]) +
+                  '"></label>',
+              )
+              .join("") +
+            btn(
+              "保存设置",
+              "admin('materials',{values:[...document.querySelectorAll('.material')].map(t=>t.value)})",
+            );
+          $("msg").textContent = p.values ? "设置已保存" : "";
+        } else if (path === "progress")
+          $("panel").innerHTML = v
+            .map(
+              (t) =>
+                "<section>" +
+                t.id.slice(0, 8) +
+                "　" +
+                t.stage +
+                "　" +
+                (t.paused
+                  ? "暂停"
+                  : t.deadline
+                    ? new Date(t.deadline).toLocaleTimeString()
+                    : "") +
+                (role === "host"
+                  ? ["pause", "resume", "help", "fault", "stop"]
+                      .map((op, i) =>
+                        btn(
+                          ["暂停", "恢复", "帮助", "故障", "停止"][i],
+                          "control('" + t.id + "','" + op + "')",
+                        ),
+                      )
+                      .join("")
+                  : "") +
+                "</section>",
+            )
+            .join("");
+        else if (path === "texts") {
+          $("panel").innerHTML =
+            v
+              .map(
+                (t) =>
+                  '<section><textarea data-id="' +
+                  t.id +
+                  '">' +
+                  esc(t.text) +
+                  '</textarea><label><input type="checkbox">已人工复核并去识别</label></section>',
+              )
+              .join("") + btn("生成两份盲包", "blind()");
+        } else $("msg").textContent = JSON.stringify(v);
+      } catch (e) {
+        $("msg").textContent = e.message;
+      }
+    }
+    async function control(id, op) {
+      let note = prompt("记录原因或操作说明");
+      if (note) {
+        await admin("control", { id, op, note });
+        admin("progress");
+      }
+    }
+    function blind() {
+      let rows = [...app.querySelectorAll("section")]
+        .filter((t) => t.querySelector("input").checked)
+        .map((t) => ({
+          id: t.querySelector("textarea").dataset.id,
+          text: t.querySelector("textarea").value,
+        }));
+      admin("blind", { review: true, rows });
+    }
+    async function init() {
+      if (role) {
+        app.innerHTML =
+          "<h1>研究端　" +
+          esc(role) +
+          '</h1><input type="password" placeholder="角色密钥" oninput="key=this.value">' +
+          (role === "keeper"
+            ? btn("一键导出", "admin('export')") +
+              btn("备份", "admin('backup')") +
+              btn("人工脱敏", "admin('texts')")
+            : (role === "host"
+                ? btn("研究材料设置", "admin('materials')")
+                : "") +
+              btn("查看进度", "admin('progress')") +
+              (role === "coordinator"
+                ? btn("停止新分配", "admin('halt',{halt:true})") +
+                  btn("恢复分配", "admin('halt',{halt:false})")
+                : "")) +
+          '<div id="panel"></div>';
+        return;
+      }
+      c = await api("config");
+      s = await api(key ? "state" : "new");
+      sessionStorage.v2 = key = s.token || key;
+      render();
+      setInterval(async () => {
+        if (!key) return;
+        $("clock").textContent = s.paused
+          ? "暂停"
+          : s.deadline
+            ? timeLeft()
+            : "";
+        try {
+          let r = await api("state");
+          if (
+            r.rev > s.rev &&
+            (r.stage !== s.stage || !!r.paused !== !!s.paused)
+          ) {
+            s = r;
+            render();
+          }
+        } catch {}
+      }, 750);
+    }
+    init().catch((e) => ($("msg").textContent = e.message));
+  </script>
+</html>

@@ -1,0 +1,9 @@
+{
+  "cap": 20,
+  "stop": null,
+  "snapshot": null,
+  "protocol": "v0.6-demo",
+  "consent": "01-v0.5",
+  "prompt": "05-v0.5",
+  "score": "未计分（计分键待确认）"
+}

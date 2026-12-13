@@ -1,0 +1,409 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f1f5f8;
+  color: #21374a;
+  font:
+    16px/1.8 "Microsoft YaHei",
+    system-ui;
+}
+main {
+  width: min(1040px, 96%);
+  margin: auto;
+  padding-bottom: 3em;
+}
+header,
+footer,
+nav,
+.row,
+.choices,
+.columns,
+.segments {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header {
+  padding: 20px 4px;
+  color: #205580;
+  position: sticky;
+  top: 0;
+  background: inherit;
+  z-index: 4;
+  background: #f1f5f8;
+}
+header b {
+  font-size: 19px;
+}
+small,
+aside,
+summary {
+  color: #526e83;
+}
+article {
+  background: white;
+  padding: clamp(18px, 4vw, 48px);
+  border: 1px solid #dce4eb;
+  border-radius: 14px;
+  box-shadow: 0 8px 32px #25446609;
+}
+section,
+details,
+aside {
+  background: #f4f8fc;
+  padding: 18px 22px;
+  border-radius: 10px;
+  margin: 18px 0;
+}
+aside {
+  font-size: 14px;
+}
+h1 {
+  font-size: 28px;
+  line-height: 1.4;
+  margin: 0 0 22px;
+}
+h2 {
+  font-size: 19px;
+  margin: 24px 0 6px;
+}
+p {
+  margin: 10px 0 16px;
+}
+label,
+summary,
+button,
+input[type="checkbox"],
+input[type="radio"] {
+  cursor: pointer;
+}
+label {
+  display: block;
+  margin: 6px 0;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  border: 1px solid #bbccdc;
+  border-radius: 8px;
+  padding: 9px 16px;
+  background: white;
+  color: inherit;
+  max-width: 100%;
+}
+button {
+  margin: 6px 6px 6px 0;
+  color: #215484;
+  font-weight: 600;
+}
+button:last-child,
+.selected {
+  background: #145fa3;
+  color: white;
+  border-color: transparent;
+}
+button:hover {
+  box-shadow: 0 0 0 3px #68a6d855;
+}
+button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+textarea {
+  width: 100%;
+  height: 210px;
+}
+#draft {
+  height: 35vh;
+}
+input {
+  margin: 5px 10px;
+}
+input[type="radio"],
+input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+  accent-color: #1764a4;
+}
+nav,
+footer {
+  margin: 16px 0 0;
+}
+#msg {
+  position: sticky;
+  width: fit-content;
+  margin-left:auto;
+  pointer-events:none;
+  bottom: 0;
+  background: #f1f5f8;
+  color: #275e7c;
+  padding: 6px;
+  text-align: right;
+}
+#clock {
+  color: #a24c1a;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 15px;
+}
+thead {
+  position: sticky;
+  top: 72px;
+  background: #e5eff8;
+  z-index: 1;
+}
+th,
+td {
+  padding: 9px;
+  text-align: center;
+  border-bottom: 1px solid #dde7ee;
+}
+td:nth-child(2) {
+  text-align: left;
+  width: 38%;
+}
+td label {
+  margin: 0;
+}
+tr:hover,
+td:has(:checked),
+.choices label:has(:checked) {
+  background: #dceefa;
+}
+.choices {
+  justify-content: flex-start;
+  margin: 6px 0;
+}
+.choices label {
+  background: white;
+  border: 1px solid #cddde8;
+  padding: 5px 13px 5px 0;
+  border-radius: 8px;
+}
+.columns {
+  align-items: stretch;
+}
+.columns section {
+  flex: 1;
+  min-width: 280px;
+}
+.responses {
+  max-height: 340px;
+  overflow: auto;
+}
+.responses b {
+  color: #165c94;
+}
+#panel input.material {
+  width: 90%;
+}
+.game,
+.game header,
+.game #msg {
+  background: #0c202c;
+  color: #b7e1df;
+}
+.game article {
+  background: #142f3e;
+  border-color: #2c5160;
+  color: #eef7f5;
+}
+.game section {
+  background: #1b4050;
+}
+.game small,
+.game #clock {
+  color: #ffda98;
+}
+.game button {
+  color: #102f38;
+  background: #b7eddb;
+  border-color: transparent;
+}
+.map {
+  height: 410px;
+  position: relative;
+  background:
+    linear-gradient(#16394844, #14374588),
+    url(/world.svg) center/cover;
+  border-radius: 14px;
+  overflow: hidden;
+  margin: 14px 0;
+}
+.map button,
+.map img {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  margin: 0;
+}
+.map img {
+  width: 55px;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px #071318);
+}
+.game .map button {
+  background: #142d3cee;
+  color: #ecf8ef;
+  border: 2px solid #7ccdc0;
+  box-shadow: 0 5px 0 #112534;
+}
+.map i {
+  font: 32px system-ui;
+  display: block;
+  color: #f6cd86;
+}
+.game .map .near {
+  border-color: #ffce68;
+  box-shadow: 0 0 18px #ffdd74;
+}
+.desk {
+  background: #081e2c;
+  padding: 26px;
+  text-align: center;
+  border: 1px solid #437182;
+  border-radius: 12px;
+  margin: 20px 0;
+}
+.desk b,
+.desk button {
+  display: inline-block;
+  padding: 18px;
+  margin: 8px;
+  border-radius: 8px;
+  background: #284d60;
+  color: white;
+}
+.desk .piece {
+  cursor: grab;
+  background: #eac589;
+  color: #17323e;
+}
+.desk .slot {
+  border: 2px dashed #85cecc;
+}
+.desk .selected,
+.desk button:hover {
+  outline: 3px solid #8af0ca;
+}
+.desk.demo {
+  animation: show 0.65s ease-out;
+}
+.demo .piece {
+  animation: slide 1s forwards;
+}
+.trace {
+  overflow: hidden;
+  text-align: left;
+  color: #99ecd5;
+}
+.trace svg,
+#strip {
+  display: block;
+  width: 100%;
+}
+.trace svg {
+  background: repeating-linear-gradient(
+    90deg,
+    #244554 0 1px,
+    transparent 1px 8.33%
+  );
+}
+.marked svg {
+  background: linear-gradient(
+    90deg,
+    transparent 33%,
+    #915533 33% 66%,
+    transparent 66%
+  );
+}
+.segments > * {
+  flex: 1;
+  text-align: center;
+}
+.desk input {
+  width: 90%;
+  accent-color: #7ce5be;
+}
+.pipes {
+  font: 24px/2 monospace;
+  color: #9eeed2;
+}
+.demo #strip {
+  animation: align 0.8s ease-out;
+}
+@keyframes align {
+  from {
+    transform: translateX(19%);
+  }
+}
+@keyframes show {
+  from {
+    opacity: 0.5;
+  }
+}
+@keyframes slide {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (max-width: 760px) {
+  .matrix {
+    overflow: auto;
+  }
+  table {
+    min-width: 680px;
+  }
+  thead {
+    top: 0;
+  }
+  .map button {
+    font-size: 14px;
+  }
+  .choices {
+    gap: 3px;
+  }
+  header {
+    position: static;
+  }
+  .desk {
+    padding: 6px;
+  }
+}
+.printOnly {
+  display: none;
+}
+@media print {
+  .printOnly {
+    display: block;
+  }
+  .matrix {
+    display: none;
+  }
+  button,
+  footer,
+  #msg,
+  details,
+  nav {
+    display: none;
+  }
+  header,
+  thead {
+    position: static;
+  }
+  article {
+    padding: 0;
+    border: none;
+  }
+  section,
+  tr {
+    break-inside: avoid;
+  }
+}

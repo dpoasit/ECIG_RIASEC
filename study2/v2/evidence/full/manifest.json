@@ -1,0 +1,131 @@
+{
+  "source": "SYNTHETIC",
+  "stage": "S2",
+  "time": "2026-12-13T04:49:59.368Z",
+  "operator": "keeper",
+  "range": "all synthetic sessions",
+  "build": "682c68de2fb1deb6",
+  "config": "S2-SYN-power-v1",
+  "rules": {
+    "cap": 20,
+    "stop": null,
+    "snapshot": null,
+    "protocol": "v0.6-demo",
+    "consent": "01-v0.5",
+    "prompt": "05-v0.5",
+    "score": "未计分（计分键待确认）"
+  },
+  "stats": {
+    "SCENARIO": {
+      "分配": 10,
+      "启动": 9,
+      "完成": 2,
+      "缺失": 3,
+      "锁分": 0
+    },
+    "GAME": {
+      "分配": 10,
+      "启动": 9,
+      "完成": 2,
+      "缺失": 3,
+      "锁分": 0
+    }
+  },
+  "files": [
+    {
+      "name": "01_分配与过程/交互日志.csv",
+      "rows": 878,
+      "sha256": "9f693294d79e2e9d1ebd824d42cd83096dfbfa6042fd7e50e9e925697ecd58e3"
+    },
+    {
+      "name": "01_分配与过程/体验评价.csv",
+      "rows": 4,
+      "sha256": "3a3ac72ae88db1695fbd4f380cda55fdf4a680c22d113f984c85e8f96cfa7329"
+    },
+    {
+      "name": "01_分配与过程/分配导出.csv",
+      "rows": 20,
+      "sha256": "6729455b1b699b7aeec1b48099afd1f800534228b2cfdf51a0321644fe204f9c"
+    },
+    {
+      "name": "01_分配与过程/完成核对.csv",
+      "rows": 20,
+      "sha256": "3d2ed882de3185c0bd05f1ec75192974a0fba773fdbfbeafe6db1792989d85c7"
+    },
+    {
+      "name": "01_分配与过程/正式场次.csv",
+      "rows": 20,
+      "sha256": "585255424a8f3ede71845fe3f5f1086bb13a35e6528114d53d99dc33da19862c"
+    },
+    {
+      "name": "01_分配与过程/现场观察.csv",
+      "rows": 8,
+      "sha256": "f11b1a99dd02d18ad4b449135b496f4a836708202fc588c63cf49b3fbcf361bd"
+    },
+    {
+      "name": "01_分配与过程/经历判断.csv",
+      "rows": 20,
+      "sha256": "c1418485fcf6ea7214462331319db0c06213e0231b3585fa440bc139bde979b0"
+    },
+    {
+      "name": "01_分配与过程/缺失与异常.csv",
+      "rows": 16,
+      "sha256": "49d0b29ed4f2205657b85b5e339c13a1aa721923557f695aa5b3b13ba47e1380"
+    },
+    {
+      "name": "02_自报与原文/六维计分.csv",
+      "rows": 22,
+      "sha256": "49dcb4d1fd54f1034792762cbf7f27a889632e3fdac26db18747cadffcb39a8e"
+    },
+    {
+      "name": "02_自报与原文/原文工作表.csv",
+      "rows": 14,
+      "sha256": "565bb25c2255ea3440a4e7547171f481d0b949717c19c58ca421530d81397af4"
+    },
+    {
+      "name": "02_自报与原文/反思索引.csv",
+      "rows": 16,
+      "sha256": "c894d383beacb11c6a7004cff5ff490290111baf5b3ffe4a5dfad487233886ff"
+    },
+    {
+      "name": "02_自报与原文/量表反应.csv",
+      "rows": 690,
+      "sha256": "e7da3fdbead0730fc14e657c4e42e7fac3d6bd141e5ae65ef7822aabf2e41c84"
+    },
+    {
+      "name": "03_盲评与裁决/脱敏正文.csv",
+      "rows": 0,
+      "sha256": "eba38fa551560ac59df84f47fd645665d70a5f1c9c0f73cb495b9c27d28b2b66"
+    },
+    {
+      "name": "03_盲评与裁决/裁决.csv",
+      "rows": 0,
+      "sha256": "2523422865c6c4a7684db4c32f5bfc5e435eef346bd0675c2d1206382cccf2b8"
+    },
+    {
+      "name": "03_盲评与裁决/评分乙.csv",
+      "rows": 0,
+      "sha256": "39e183fe92946f376e6d752690b4c47131a68f750d59782d785ab2956c34a2cf"
+    },
+    {
+      "name": "03_盲评与裁决/评分甲.csv",
+      "rows": 0,
+      "sha256": "39e183fe92946f376e6d752690b4c47131a68f750d59782d785ab2956c34a2cf"
+    },
+    {
+      "name": "受限/同意记录.csv",
+      "rows": 28,
+      "sha256": "4a7a3fcca89c251f0ef8559e4ac3bbc32b59008448e2a9441075283541b8729f"
+    },
+    {
+      "name": "受限/卡片与理由.csv",
+      "rows": 20,
+      "sha256": "f70e5f689eaff6360707d9b1305f075ca0aae5d6bb3a529d8e2247231ae876ca"
+    },
+    {
+      "name": "受限/日志.json",
+      "rows": 28,
+      "sha256": "202aed619f693e87c01aa49d645db0b8838e51d96bc411eae207b629cf719849"
+    }
+  ]
+}

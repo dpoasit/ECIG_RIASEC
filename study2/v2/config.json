@@ -1,0 +1,137 @@
+{
+  "source_status": "SYNTHETIC",
+  "candidate_only": true,
+  "stage": "S2",
+  "study_id": "HCII1103",
+  "config_version": "S2-SYN-power-v1",
+  "formal_mode_enabled": false,
+  "purpose": "供能事件双端与自动流程合成验收。纸面候选内容。所有时限及总上限仅为快速演练参数。",
+  "workflow": [
+    "01_CONSENT",
+    "02_BASELINE",
+    "ALLOCATE",
+    "03_TUTORIAL",
+    "TASK",
+    "04_REVIEW",
+    "05_REFLECTION",
+    "06_EPISODE_JUDGMENT",
+    "07_EXPERIENCE",
+    "08_DEBRIEF"
+  ],
+  "allocation": {
+    "method": "randomized_permuted_blocks",
+    "ratio": {
+      "GAME": 1,
+      "SCENARIO": 1
+    },
+    "block_size": 4,
+    "synthetic_cap": 20
+  },
+  "timing_demo_only_seconds": {
+    "task": 180,
+    "review": 45,
+    "reflection": 480
+  },
+  "intended_study_reflection_seconds_pending_confirmation": 480,
+  "interest_measure": {
+    "instrument_version": "M30-ZH-REVIEW-01",
+    "input": "中文内部核对稿，30题，五级原码，未核准计分",
+    "feedback_stage": "04_REVIEW",
+    "fixed_dimension_order": [
+      "R",
+      "I",
+      "A",
+      "S",
+      "E",
+      "C"
+    ]
+  },
+  "task": {
+    "event_id": "demo_power",
+    "title": "恢复方舟供能",
+    "shared_goal": "选择并尝试一种合理办法，让供能恢复到稳定状态。",
+    "initial_state": "UNSTABLE",
+    "initial_budget": 1,
+    "view_cost": 0,
+    "commit_cost": 1,
+    "one_committed_activity": true,
+    "finish_rule": "完成所选活动、到时或退出。状态须区分完成、到时和中断。",
+    "options": [
+      {
+        "activity_id": "K17",
+        "title": "调整组件",
+        "cost": 1,
+        "goal_contribution": "恢复可用模块",
+        "process_key_points": [
+          "接入待检组件",
+          "查看读数",
+          "调整替换件"
+        ],
+        "outcome_id": "power_component_replaced",
+        "outcome_text": "显示替换位置，读数恢复稳定。"
+      },
+      {
+        "activity_id": "K42",
+        "title": "追查记录",
+        "cost": 1,
+        "goal_contribution": "定位并隔离供能波动来源",
+        "process_key_points": [
+          "对齐两段运行记录",
+          "标出第二时段异常",
+          "用另一条线索核对并隔离波动来源"
+        ],
+        "outcome_id": "power_fluctuation_isolated",
+        "outcome_text": "第二时段出现波动，隔离后供能稳定。"
+      },
+      {
+        "activity_id": "K08",
+        "title": "设计旁路",
+        "cost": 1,
+        "goal_contribution": "绕开供能不稳区域",
+        "process_key_points": [
+          "安排绕行图元",
+          "预览走向",
+          "调整所选路线"
+        ],
+        "outcome_id": "power_bypass_ready",
+        "outcome_text": "显示所选布局，备用供能稳定。"
+      },
+      {
+        "activity_id": "K31",
+        "title": "编排核查",
+        "cost": 1,
+        "goal_contribution": "补核遗漏项目",
+        "process_key_points": [
+          "按依赖排列检查项",
+          "标记重复和遗漏",
+          "确认复核顺序"
+        ],
+        "outcome_id": "power_check_resolved",
+        "outcome_text": "显示补核项目，供能恢复稳定。"
+      }
+    ]
+  },
+  "arms": {
+    "GAME": {
+      "discovery": "continuous_space",
+      "completion_executor": "participant",
+      "process": "本人操作完成步骤"
+    },
+    "SCENARIO": {
+      "discovery": "active_hotspots",
+      "completion_executor": "system",
+      "process": "学生自主选择，系统呈现关键过程与结果"
+    }
+  },
+  "review_example": {
+    "activity_id": "K42",
+    "GAME": "你对齐了两段记录并标出了第二时段的波动。系统显示隔离后供能稳定。",
+    "SCENARIO": "你选择了追查记录。系统展示了对齐和标记过程，并显示隔离后供能稳定。",
+    "note": "只有找到实例对应的完成步骤与实际呈现日志才允许输出示例句。"
+  },
+  "sources": [
+    "研究工作区 v0.6《先交一个能对比的任务》",
+    "research/05_原型验收/活动与等内容核验.md §1–3",
+    "D23、D32 仍待核"
+  ]
+}

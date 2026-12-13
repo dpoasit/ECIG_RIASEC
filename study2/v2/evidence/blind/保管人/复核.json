@@ -1,0 +1,16 @@
+{
+  "time": "2026-12-13T04:49:59.426Z",
+  "review": true,
+  "files": [
+    {
+      "name": "甲/盲评.csv",
+      "rows": 14,
+      "sha256": "deed80950eebbadea1cf83f3dfd24468543dbacd074249c0ed1f7a8dae635507"
+    },
+    {
+      "name": "乙/盲评.csv",
+      "rows": 14,
+      "sha256": "14509e06fc143362f63b3ed1b8c19ed5f0df6c3e9b17cb5d6ea674e278f8804e"
+    }
+  ]
+}

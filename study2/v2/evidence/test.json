@@ -1,0 +1,48 @@
+{
+  "build": "682c68de2fb1deb6",
+  "web": {
+    "GAME": 2,
+    "SCENARIO": 2
+  },
+  "stats": {
+    "SCENARIO": {
+      "分配": 10,
+      "启动": 9,
+      "完成": 2,
+      "缺失": 3,
+      "锁分": 0
+    },
+    "GAME": {
+      "分配": 10,
+      "启动": 9,
+      "完成": 2,
+      "缺失": 3,
+      "锁分": 0
+    }
+  },
+  "blocks": [
+    "SCENARIO",
+    "GAME",
+    "SCENARIO",
+    "GAME",
+    "SCENARIO",
+    "SCENARIO",
+    "GAME",
+    "GAME",
+    "SCENARIO",
+    "GAME",
+    "GAME",
+    "SCENARIO",
+    "SCENARIO",
+    "SCENARIO",
+    "GAME",
+    "GAME",
+    "GAME",
+    "GAME",
+    "SCENARIO",
+    "SCENARIO"
+  ],
+  "backupSessions": 20,
+  "source": "SYNTHETIC",
+  "time": "2026-12-13T04:49:59.472Z"
+}

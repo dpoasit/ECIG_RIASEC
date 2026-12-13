@@ -11,3 +11,6 @@ playwright-report/
 deliverable-windows/
 *.zip
 *.mp4
+
+study2/private/
+study2/v2/private/
