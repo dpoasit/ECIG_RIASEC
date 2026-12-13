@@ -35,7 +35,8 @@ async function running() {
 try {
   expectedBuild = execFileSync(process.execPath, [serverFile, "--fingerprint"],
     { windowsHide: true, encoding: "utf8", timeout: 10000 }).trim();
-  if (await running()) {
+  const reuse = await running();
+  if (reuse) {
     console.log("已连接演练平台。请保留原来的演练窗口。");
   } else {
     await import("./server.mjs");
@@ -47,7 +48,9 @@ try {
     console.log("误关后，重新双击「00_双击启动Study2演练.cmd」即可打开。");
   }
   console.log("如果网页没有自动打开，请在浏览器中访问 " + url);
-  if (process.env.S2_SKIP_OPEN !== "1") {
+  if (process.argv.includes("--managed") && process.send) {
+    process.send({ type: "ready", url, reuse });
+  } else if (process.env.S2_SKIP_OPEN !== "1") {
     execFile("cmd.exe", ["/d", "/c", "start", "", url], { windowsHide: true },
       (error) => { if (error) console.warn("请手动打开 " + url); });
   }

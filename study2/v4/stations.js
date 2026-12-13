@@ -18,13 +18,16 @@ function closeup(i,j){
 }
 function planOrChange(o,adjusting){
   const data=c.labs[o.activity_id], options=adjusting?data.changes:data.plans;
-  const detail=adjusting?data.plans[s.plan].feedback:data.question;
-  const q=adjusting?data.adjust:'选择一种做法，两种都能推进任务。';
+  const question=data.question;
+  const split=question.lastIndexOf('。')+1;
+  const separate=split>0&&split<question.length&&question.endsWith('？');
+  const detail=adjusting?data.plans[s.plan].feedback:separate?question.slice(0,split):question;
+  const q=adjusting?data.adjust:separate?question.slice(split):'';
   const index=story().options.indexOf(o);
   return '<div class="dispatch"><div class="lens">'+closeup(s.eventIndex,index)+
    '<div><span>'+esc(story().place)+'</span>　/　'+esc(o.station)+'</div></div>'+
-   '<div class="signal-box"><div class="overline">'+(adjusting?'现场反馈 · '+esc(data.plans[s.plan].title):'任务简报 · '+esc(o.title))+'</div>'+
-   '<p id="'+(adjusting?'feedbackNote':'briefNote')+'">'+esc(detail)+'</p><div class="dispatch-q">'+esc(q)+'</div>'+
+   '<div class="signal-box"><div class="overline">'+(adjusting?'刚才发生了什么 · '+esc(data.plans[s.plan].title):'怎么做 · '+esc(o.title))+'</div>'+
+   '<p id="'+(adjusting?'feedbackNote':'briefNote')+'">'+esc(detail)+'</p>'+(q?'<div class="dispatch-q">'+esc(q)+'</div>':'')+
    '<div class="choices-pair">'+Object.entries(options).map(([key,item],j)=>
      '<button type="button" class="option-tile" data-branch="'+key+'" aria-pressed="false">'+
      '<span><i>'+(j?'02':'01')+'</i>'+esc(item.title)+'</span><span>'+esc(item.desc)+'</span></button>').join('')+
@@ -35,7 +38,7 @@ function stationHTML(o){
   const choosing=!plan,adjusting=n===2&&!s.change;
   const decision=choosing||adjusting,done=n===3;
   const stage=choosing?0:adjusting?3:n===2?4:done?5:n+1;
-  const labels=['挑选方案','开始工作','核对进展','根据反馈调整','完成交付','本段成果'];
+  const labels=['选个办法','第一步','第二步','接下来怎么做','最后一步','完成了'];
   const branch=[plan&&data.plans[plan].title,s.change&&data.changes[change].title].filter(Boolean);
   return '<div class="work-area" data-mode="'+(decision?'choice':done?'done':'work')+'">'+
    '<div class="rack"><span><b>'+esc(o.title)+'</b>　'+esc(branch.join('　›　'))+'</span>'+
@@ -43,11 +46,11 @@ function stationHTML(o){
     [0,1,2,3,4].map(i=>'<i class="'+(i<stage?'filled':i===stage?'doing':'')+'"></i>').join('')+'</span></div></div>'+
    (decision?planOrChange(o,adjusting):
     '<div id="workbench" data-act="'+id+'" data-n="'+n+'">'+ArkLab[labKey(id)].html(ctx)+'</div>')+
-   (done?'<div class="finishRow"><div><b>'+esc(route.result)+'</b><p>'+esc(story().departure)+'</p></div>'+
+   (done?'<div class="finishRow"><div><b>'+esc(route.result)+'</b><p>'+esc(route.reviewBenefit)+'</p></div>'+
      btn(s.eventIndex===2?(previewMode?'结束预览':'结束任务并回看'):'前往'+course[s.eventIndex+1],"act('finish')","launch")+'</div>':
      '<div class="actions-bar"><span id="modeStamp">'+(decision?'由你决定':game?'动手操作':'系统演示')+'</span>'+
-     '<span class="st-note" id="worknote" aria-live="polite">'+(decision?'先点选，再确认。':game?'按工作台上的说明操作，可在确认前调整。':'请观察过程，演示结束后可继续。')+'</span>'+
-     '<button type="button" class="launch st-accept" disabled>'+(decision?(adjusting?'确认调整':'采用方案'):game?(n===2?'确认交付':'确认这一步'):'演示中…')+'</button></div>')+'</div>';
+     '<span class="st-note" id="worknote" aria-live="polite">'+(decision?'先点一种做法，再点右边的按钮确认。':game?'按工作台上的说明操作，可在确认前调整。':'请观察过程，演示结束后可继续。')+'</span>'+
+     '<button type="button" class="launch st-accept" disabled>'+(decision?(adjusting?'确认调整':'采用方案'):game?(n===2?'确认完成':'确认这一步'):'演示中…')+'</button></div>')+'</div>';
 }
 function bindStation(){
   const accept=app.querySelector(".st-accept"), note=$("worknote"), root=$("workbench");
@@ -62,7 +65,7 @@ function bindStation(){
     code=ctx.valid.includes(answer)?answer:"";
     note.textContent=msg||(code?"可以确认。":"请继续操作。");
     accept.disabled=!code;
-    if(!game&&code)accept.textContent=n===2?"查看交付":"继续查看";
+    if(!game&&code)accept.textContent=n===2?"查看结果":"继续查看";
   };
   if(root)ArkLab[labKey(id)].mount(root,ctx);
   if(!accept)return;

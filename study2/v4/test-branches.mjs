@@ -25,9 +25,12 @@ for (const [eventIndex,t] of cfg.tasks.entries())for(const o of t.options){
      assert.equal(z.cards.length,p.chosen?1:0);
      if(z.cards.length){
        const [card]=z.cards;
-       assert.equal(card.text.includes(route.result),!!p.displayed);
-       assert.equal(card.text.includes(lab.plans[plan].feedback),!!p.feedbackShown);
-       if(arm==='SCENARIO')assert(!card.text.includes('你完成了'));
+       assert.equal(card.text.includes(route.reviewBenefit),!!p.displayed);
+       assert.equal(card.text.includes(lab.plans[plan].reviewProblem),!!p.feedbackShown);
+       if(arm==='SCENARIO')assert(!/你完成了|你亲手|你做了/.test(card.text));
+       assert.equal(card.facts.some(([k])=>k==='帮上了什么忙'),!!p.displayed);
+       assert.equal(card.facts.some(([k])=>k==='你接着选了'),!!p.change);
+       assert(!/人格|型活动|兴趣分数|职业倾向/.test(card.text));
        if(!p.step) assert.equal(card.actor,'none');
        assert.equal(card.seq.filter(j=>p.logs[j-1].event_type==='step').length,p.step);
        assert(!card.seq.some(j=>['compare','inspect_material','visible','open'].includes(p.logs[j-1].event_type)));
@@ -50,8 +53,10 @@ for (const [eventIndex,t] of cfg.tasks.entries())for(const o of t.options){
      act("step",{step,answer:arm==="GAME"?row.valid.at(-1):row.valid[0]});timeout();
    }
    act('display');timeout();act('finish');
-   assert(p.cards[0].text.includes(route.result));
-   messages.push(p.cards[0].text.replaceAll('你完成了','系统展示了'));
+   assert(p.cards[0].text.includes(route.reviewBenefit));
+   assert.equal(p.cards[0].title,lab.plainTitle);
+   assert.equal(p.cards[0].method,arm==='GAME'?'你亲手完成':'你选择，系统演示');
+   messages.push(p.cards[0].text.replaceAll('你亲手完成','你选择，系统演示'));
    complete++;
   }
   assert.equal(messages[0],messages[1]);

@@ -31,3 +31,10 @@ study2/**/backups/
 study2/**/release.json
 study2/v4/**/*.csv
 !study2/v4/headers/**/*.csv
+
+# Never version a workstation setup or transfer private operator material
+site.json
+materials.json
+launcher-v4.id
+site-prep-*/
+study2/**/SYNTHETIC-*/

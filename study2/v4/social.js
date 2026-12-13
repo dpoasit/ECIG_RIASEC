@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   const letters = "abcdef", ranges = ["a","b","c","d"];
-  const people = [["阿禾","新任接班员"], ["林舟","邻舱调度员"], ["仓储组","仓储领班"],["导航组","导航领班"]];
+  const people = [["阿禾","新同事"], ["林舟","隔壁舱的负责人"], ["仓库","负责运货"],["检查组","负责查灯"]];
   function portrait(person,ok) {
     const gold=person===0||person===2, cap=gold?"#f8ae52":"#55c9c2", shade=gold?"#b36131":"#25817f";
     return '<svg viewBox="0 0 100 100" aria-hidden="true" class="so-face">'+
@@ -41,69 +41,77 @@
     const stamp=t=>entered.includes(t)?'<i class="so-stamp">✓</i>':'';
     function selectInfo(){
       const early=n===0, counter=n===2;
+      const task=(rule,action,observe)=>rule+(game?action:observe);
       if(id==="K25"){
         if(early||counter&&x) {
-          const labels=early?(a?["箱号","架位","批次"]:["批次","箱号","泊位"]):["首位","第二位","第三位","末位"];
+          const labels=early?(a?["箱号","货架","批次"]:["批次","箱号","码头"]):["第 1 位","第 2 位","第 3 位","第 4 位"];
           const sets=early?(a?[["A-17","南 3","06"],["A-17","—","06"]]:[["08","B-71","北 3"],["08","B-17","北 2"]]):
             (a?[["2","7","0","1"],["2","1","0","7"]]:[["6","5","8","2"],["8","5","6","2"]]);
-          model={kind:"pair",title:early?(a?"把核对位置指给她看":"用错箱演示怎么看差别"):"制作一张易错数字对照条",
-            prompt:early?(a?"点亮清单和箱签都有的两个字段。架位只在箱上标注。":"点亮两处不一致的字段，让阿禾看出为什么要留箱。"):"上下逐位比对，点亮两处不同，给阿禾留个记号。",
-            opening:early?(a?"标签上写了好多东西，我得从哪看起？":"我还在对数字。泊位也要一起核对吗？"):"这两串数字也太像了，能在容易看错的地方帮我做个记号吗？",
-            good:early?(a?"原来还有批次。让我跟你一起试一批。":"箱号对调了，泊位也不一样。下回我会一起查。"):"我拿着对照条逐位看，分清了！这一批交给我吧。",
-            failure:early?(a?"第一排是箱签，第二排是清单。清单里没有写架位。":"我把对应的两行摆到一起了，还有差别没标出来。"):"这两行里有两位数字对不上，咱们一起再看一眼。",
-            note:early?"阿禾看清了核对位置。":"标好的对照条已交给阿禾。",
-            board:()=>'<div class="so-tags"><div><b>核对项</b><strong>箱签</strong><span>清单</span></div>'+labels.map((t,i)=>button(letters[i],t,
+          model={kind:"pair",title:early?(a?"教阿禾看标签":"找出这箱货错在哪儿"):"标出容易看错的数字",
+            prompt:early?(a?task("上面是箱子的标签，下面是清单。“—”表示没写。","点选两行都有内容的两列。","系统会标出两行都有内容的两列。"):
+              task("把标签和清单上下对照。","点选内容不同的两列。","系统会标出内容不同的两列。")):
+              task("从左往右，上下比一比。","点选数字不同的两列。","系统会标出数字不同的两列。"),
+            opening:early?(a?"标签上写了这么多，我该看哪两项？":"这箱货得留下吗？我光看号码就有点乱了。"):"这两个号码太像了。能帮我标出来，哪里不一样吗？",
+            good:early?(a?"原来要看箱号和批次。我跟你试试。":"箱号里的 1 和 7 颠倒了，码头也写错了。"):"有这张纸条，我就能分清了。下一批我来吧！",
+            failure:early?(a?"清单里画横线的地方没写内容。上下两行都写了什么？":"再看看每一列。有两项上下对不上。"):"有两位数字对不上。再从左到右比一遍吧。",
+            note:early?"阿禾知道要核对哪两项了。":"纸条上标出了两处不同。",
+            board:()=>'<div class="so-tags"><div><b>看这里</b><strong>标签</strong><span>清单</span></div>'+labels.map((t,i)=>button(letters[i],t,
               '<b>'+t+'</b><strong>'+sets[0][i]+'</strong><span>'+sets[1][i]+'</span>'+stamp(letters[i]))).join('')+'</div>'};
         } else {
           // A requested re-check means "change her call", rather than deciding for her.
           const lots=counter?(a?[["271","271",true],["217","271",true],["270","270",false]]:[["681","681",false],["618","681",false],["680","680",true]]):
             (a?[["A17","A17"],["A71","A17"],["A19","A91"]]:[["B27","B72"],["B71","B71"],["B73","B73"]]);
-          model={kind:"rows",title:counter?"回应阿禾的试分":"演示货箱分流",
-            prompt:counter?"核对箱签与清单。对她的每个安排点“保留”或“更正”，检查调整后的去向。":"箱签与清单一致才放行。为每只箱子点选去向，排错时可直接改选。",
-            opening:counter?"我先试分了三箱。你帮我看看，哪一箱该改？":"有的箱号看起来几乎一样。你能示范一下哪些要留下吗？",
-            good:counter?"我明白了！得逐位看清楚，不能只看开头。下一批我来。":a?"这样按顺序看会容易些，可一忙起来，我怕最后一位看走眼。":"看过这些错箱，我现在都想先扣下来。我怕把相似的编号看错。",
-            failure:"我把箱号和清单并排摆好了。一样就送走，不一样先留下复查。",
-            note:counter?"阿禾完成了新一轮的分箱。":"三只货箱已分流。",
+          model={kind:"rows",title:counter?"检查阿禾分的三箱货":"给阿禾示范怎么分货",
+            prompt:counter?task("箱号和清单相同就送出，不同就留下。","每箱都要选，分对了点“不改”，分错了点“改一下”。","系统逐箱检查，改掉阿禾分错的。"):
+              task("箱号和清单相同就送出，不同就留下。","给每箱选一个去向，点另一项可改。","系统将逐箱核对。"),
+            opening:counter?"三箱我都分好了，帮我看看有没有分错的？":"这三箱只用对箱号。哪些能送上船？",
+            good:counter?"下次我会一位一位看清楚，再决定送不送。":a?"这样看就清楚多了。可我一忙起来，怕看错最后一位。":"号码太像了，我怕发错货，真想把这些箱子都留下。",
+            failure:"每一位都一样才能送走。要是有一位不同，这箱先留下。",
+            note:counter?"阿禾分的三箱货都检查过了。":"这三箱都分好了。",
             board:()=>'<div class="so-three">'+lots.map(([tag,list,prior],i)=>{
               const chosen=entered.includes(key(i,0))?0:entered.includes(key(i,1))?1:-1;
               const sent=counter?(chosen===1?!prior:prior):chosen===0;
-              return '<div class="so-lot"><div class="so-ticket">'+crate+'<div><b>箱签　'+tag+'</b><br>清单　'+list+'</div></div><div class="so-path">'+
-                (chosen<0&&!counter?'等待分流':(counter?'原选'+(prior?'送出':'留箱')+(chosen<0?'':' → '+(sent?'送出':'留箱')):('→ '+(sent?'送出':'留箱'))) )+
-                '</div>'+pick(i,counter?["保留","更正"]:["送出","留箱"])+'</div>'}).join('')+'</div>'};
+              return '<div class="so-lot"><div class="so-ticket">'+crate+'<div><b>箱号　'+tag+'</b><br>清单　'+list+'</div></div><div class="so-path">'+
+                (chosen<0&&!counter?'还没选':(counter?'阿禾选了'+(prior?'送出':'留下')+(chosen<0?'':' → '+(sent?'送出':'留下')):('→ '+(sent?'送出':'留下'))) )+
+                '</div>'+pick(i,counter?["不改","改一下"]:["送出","留下"])+'</div>'}).join('')+'</div>'};
         }
       }
       if(id==="K49"){
         const from=a?"码头":"候船区";
         if(early&&!a){
-          const posts=[["17:10","值班预告","两边都能走","已撤回"],["18:00","现场确认","东侧已通行","已核实"],["18:10","西侧来信","等复核结果","最新"]];
-          model={kind:"pair",title:"和阿禾核对消息的来历",prompt:"点亮两条仍然有效的消息，贴在临时通告板上。点亮后可以取下。",
-            opening:"群里还有人转发旧预告。他们说现在两边都能走，我听谁的？",
-            good:"我看到了，前一版已经撤回。现在西侧还没出复核结果。",
-            failure:"转发的预告右下角盖了撤回章。咱们看看后来的消息。",
-            note:"有效的两条消息已并排贴出。",
+          const posts=[["17:10","旧通知","两边都能走","已撤回"],["18:00","东边通知","东边可以走","已确认"],["18:10","西边通知","还要等消息","最新"]];
+          model={kind:"pair",title:"哪两条消息还有效？",
+            prompt:task("先看每条消息下方的标记。","点选两条仍有效的消息，再点一次可取消。","系统会选出两条仍有效的消息。"),
+            opening:"有人还在转发旧通知，说两边都能走。我该信哪条？",
+            good:"原来旧通知已经撤回了。西边还得等消息。",
+            failure:"有一条已经撤回了，得看后来发的消息。",
+            note:"两条有效的通知都找到了。",
             board:()=>'<div class="so-three">'+posts.map(([clock,name,t,state],i)=>button(letters[i],name,'<b>'+clock+' · '+name+'</b><strong>'+t+'</strong><span>'+state+'</span>'+stamp(letters[i]),'so-post')).join('')+'</div>'};
         }else if(counter&&!x){
-          const signs=a?[["码头入口","去东侧","停在这里"],["西侧岔口","已经开放","等复核"],["塔下回程","沿东侧返","请走西侧"]]:
-            [["候船区口","通报撤回","东侧已通"],["往西岔口","等待复核","永久封闭"],["交接塔下","全线通行","从东侧返"]];
-          model={kind:"rows",title:"沿途挂起临时指示牌",prompt:"每个位置挂一块牌。沿东侧往返，注明西侧仍在等复核。点另一块牌即可替换。",
-            opening:"我想给后面的人也留个提醒。西侧如果贴‘永久封闭’，会不会让人误会？",
-            good:"现在顺着牌子就能回去。东侧能走，西侧等新消息再决定！",
-            failure:"西侧还要等，不知道以后能不能走。回程也沿东侧。",
-            note:"沿途标记已更新，阿禾确认了路线。",
+          const signs=a?[["码头入口","走东边","原地等候"],["西边岔口","可以通行","等通知"],["回程起点","走东边","走西边"]]:
+            [["候船区入口","原地等候","走东边"],["西边岔口","等通知","永久封闭"],["回程起点","两侧都通","走东边"]];
+          model={kind:"rows",title:"给三个地方选路牌",
+            prompt:task("来回都走东边，西边等通知。","每处点选一块合适的路牌，点另一块可换。","系统会为每处选一块路牌。"),
+            opening:"回去的路上该留什么提示？西边只是还没消息。",
+            good:"顺着牌子就能回去了。东边能走，西边等通知！",
+            failure:"回去还是要走东边。西边以后能不能走，现在还不知道。",
+            note:"三块路牌都挂好了。",
             board:()=>'<div class="so-three">'+signs.map(([place,l,r],i)=>'<div class="so-sign"><b>'+place+'</b><div>'+
-              (entered.includes(key(i,0))?l:entered.includes(key(i,1))?r:"待挂牌")+'</div>'+pick(i,[l,r])+'</div>').join('')+'</div>'};
+              (entered.includes(key(i,0))?l:entered.includes(key(i,1))?r:"还没选")+'</div>'+pick(i,[l,r])+'</div>').join('')+'</div>'};
         }else {
           const start=a?"a":"b";
-          const ports=[[start,9,50,from],["u",37,46,"东 · 桥面"],["v",37,84,"东 · 廊道"],["c",66,58,"汇合口"],["d",91,58,"交接塔"],["w",37,12,"西 · 待核"]];
+          const ports=[[start,9,50,from],["u",37,46,"东边的桥"],["v",37,84,"东边的走廊"],["c",66,58,"汇合处"],["d",91,58,"交接塔"],["w",37,12,"西边等通知"]];
           const position=k=>ports.find(z=>z[0]===k).slice(1,3).join(",");
           const line=(ks,cls)=>'<polyline points="'+ks.split("").map(position).join(" ")+'" class="'+cls+'"/>';
-          const aim=early?"圈出西侧支路两端":counter?"陪阿禾返回"+from:"教阿禾从"+from+"去交接塔";
+          const aim=early?"找出两个容易走错的路口":counter?"陪阿禾从塔下回"+from:"带阿禾从"+from+"到交接塔";
+          const first=counter?"交接塔":from, last=counter?from:"交接塔";
           model={kind:early?"pair":"path",title:aim,
-            prompt:early?"沿虚线找出可能拐入西侧的两处路口，点亮两端提醒阿禾。":"依次点选沿途四个地标。桥面和廊道都可用，点已选地标可从那里重画。",
-            opening:early?"我带着旧图走，在哪儿容易拐错呢？":counter?"换了方向就认不清了，咱们从塔下再走一次？":a?"从码头上去，绕开西侧，沿途会经过哪里？":"通知上的东侧在哪儿？我在候船区门前。",
-            good:early?"原来从这两头都可能拐进西侧，我记下了。":counter?"我能按地标走回来了。回去也走东侧，西侧还要等复核。":a?"我找到塔了！可我回去的时候，西侧会不会已经自动开放？":"我明白要等新通知了，可一到岔口，我还是容易跟着旧路标走。",
-            failure:early?"沿着西侧那条虚线，看看它通到哪两个岔口。":"绿色是东侧的两条路。沿相连的地标走，别拐到虚线上。",
-            note:early?"已标出岔口。":counter?"阿禾按地标走完了回程。":"暂行路线已展示。",
+            prompt:early?task("橙色虚线通往西边，绿线是能走的路。","点选虚线两头连着绿色实线的两个路口。","系统会标出虚线两头连着绿色实线的两个路口。"):
+              task("东边有桥和走廊，两条路都能走。", "先点"+first+"，沿绿线逐个点到"+last+"。起点终点也算，共 4 处。","系统从"+first+"沿绿线走到"+last+"，一共经过 4 处。"),
+            opening:early?"我拿的是旧地图，在哪儿容易走错？":counter?"一转身我又认不清了。能陪我走回去吗？":a?"从码头去交接塔，中间会经过哪儿？":"我在候船区，要怎么从东边去交接塔？",
+            good:early?"原来这两个路口都可能拐进西边，我记下了。":counter?"我知道怎么回来了。来回都走东边，西边还得等通知。":a?"我找到塔了！等我回去的时候，西边就能走了吧？":"我知道要等新通知了。可到了岔路口，我怕跟着旧路牌走错。",
+            failure:early?"找一找，绿色实线在哪两个地方碰到了橙色虚线？":"只能沿着连在一起的绿线走。桥和走廊选一条就好。",
+            note:early?"两个路口都标出来了。":counter?"阿禾沿东边回到了"+from+"。":"阿禾沿东边到了交接塔。",
             board:()=>'<div class="so-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
             line(start+"wc","so-dash")+line(start+"ucd","so-track")+line(start+"vc","so-track")+
             (!early&&entered.length>1?line(entered.join(""),"so-run"):"")+'</svg>'+
@@ -113,52 +121,55 @@
       }
       if(trade&&early||counter&&x&&!mentor){
         const slots=trade?(early?(a?"ab.d":"a.cd"):(a?"a.cd":"ab.d")):(a?"ab.d":"a.cd");
-        const passage=trade?(early?(a?"借人":"借车"):(a?"点名":"验车")):"接驳";
+        const passage=trade?(early?(a?"借人":"借车"):(a?"点名":"验车")):"发车";
         const time=trade?(early?13:15):19;
-        const eventLabel=trade?(early?"搬运":"交还"):"加班车";
-        const crew=trade?(a?"搬运员":"平板车"):"东侧通道";
+        const eventLabel=trade?(early?(a?"请人搬货":"借车搬货"):(a?"回来和点名":"还车和验车")):"多开两班车";
+        const crew=trade?(a?"搬运员":"平板车"):"东边的路";
         const timeAt=i=>time+":"+String(i*15).padStart(2,"0");
-        model={kind:"set",title:(early?"争取":"保留")+"两个"+eventLabel+"时段",
-          prompt:"每格 15 分钟。点最后一行选两段空档，可分开安排。再点一次可撤回。",
-          opening:trade?(early?(a?"邻舱要留人盘点，其他空当可以借调。你想排在哪两段？":"平板车还要送一批货。错开那一班，哪两段都可以。"):(a?"先碰面交人，再留一段时间点名。我还要开班会，别撞上了。":"我想留两段时间。先送回车，再当面看看车况。")):
-          (a?"冷藏货占了前面一班。我还想带人去接应，能再开两班车吗？":"先送探头可以，能不能再留两班车，万一有货赶不上？"),
-          react:()=>slots.includes(entered[0])?"这个空档可以。我再找一段，不连着也行。":"这个时段已经排了别的事。能先撤掉，再换两个空档吗？",
-          good:early?(a?"这两个时段能腾出人来。我们盘点还缺帮手，你们能分担些什么？":"可以先把车留给码头。不过借出去前后，我得有人照看车。"):
-          trade?(a?"两次交接都排进班表了。我同意派人，随后一起盘点。":"有人当面交接、验车，那就按约定借车！"):"有了两班东侧接驳，两边同意照排班走。西侧先等消息。",
-          failure:trade?"这里已有安排，能换两个空档吗？":"东侧那个时段还在检修，得另找时间。",note:early?"林舟记下了两个时段。":"两个空档已锁定，双方确认。",
+        model={kind:"set",title:"选两个时段，"+eventLabel,
+          prompt:task("每格 15 分钟。选两个空闲时段，可以不连着。","在“可用”的格子下方点两个“＋”，再点可取消。","系统会选出两个可用的时段。"),
+          opening:trade?(early?(a?"我们还得清点货物，避开那段时间就能派人。选哪两段？":"平板车还得出去送一趟货。剩下的时间，你们想用哪两段？"):(a?"人先回来，再点一次名。别跟开会的时间撞上就行。":"得留两段时间，先把车送回来，再一起看看车况。")):
+          (a?"修路时车过不去。选哪两个时间能再开车接人？":"修路时车过不去。选哪两个时间能再开车运货？"),
+          react:()=>slots.includes(entered[0])?"这段时间可以。再找一段，隔开也没关系。":"这段时间已经有安排了，得另外选。",
+          good:early?(a?"这两段时间都能派人。我们这边还得清点和登记货物，谁能帮忙？":"车可以先留给码头。不过清洗和保养得有人做。"):
+          trade?(a?"几点回来、几点点名都定好了，那我就派人过去了。":"说好了，到时候一起验车。我把车借给你们。"):"两组都同意在东边再开两班车。西边等通知。",
+          failure:trade?"有一段时间已经占了。换个写着“可用”的时间吧。":"有一段时间还在检修，换个写着“可用”的时间吧。",
+          note:early?"林舟记下了这两个时段。":"双方都同意这两个时段。",
           board:()=>'<div class="so-grid"><b>'+passage+'排班</b>'+ranges.map((t,i)=>'<strong>'+timeAt(i)+'</strong>').join('')+
-            '<b>'+crew+'</b>'+ranges.map((t,i)=>slots[i]!=="."?'<span>可用</span>':'<em>'+(early?(a?"盘点":"送货"):trade?"班会":"检修")+'</em>').join("")+
-            '<b>提议</b>'+ranges.map((t,i)=>button(t,timeAt(i),entered.includes(t)?(early?passage:trade?((entered.slice().sort().indexOf(t)===0)?"交接":passage):"接驳"):"＋")).join("")+'</div>'};
+            '<b>'+crew+'</b>'+ranges.map((t,i)=>slots[i]!=="."?'<span>可用</span>':'<em>'+(early?(a?"清点":"送货"):trade?"开会":"检修")+'</em>').join("")+
+            '<b>选时间</b>'+ranges.map((t,i)=>button(t,timeAt(i),entered.includes(t)?(early?passage:trade?((entered.slice().sort().indexOf(t)===0)?(a?"回来":"还车"):passage):"发车"):"＋")).join("")+'</div>'};
       }
       if(id==="K20"&&n===1){
-        const jobs={c:"冷藏货",p:"探头",m:"信件",i:"巡检员"};
-        model={kind:"order",title:"排出四班东侧运输车",
-          prompt:"按发车顺序点选。冷藏货先于信件，探头先于巡检员。点已选项即可撤回。",
-          opening:a?"保冷说好了排首班，探头也得在前三班送到，免得耽误巡检。":"我这边同意先送探头，但冷藏货最晚要排在第三班。",
-          react:()=>entered[0]!== (a?"c":"p")?"首班不是说好了先送"+(a?"冷藏货":"探头")+"吗？我们要守住这个约定。":a?"这样冷藏货能按时发车了。那导航的巡检员呢？":"我能按时拿到探头了。冷藏货也要赶在信件前面。",
-          good:a?"冷藏货能先走了。可导航那边担心，西侧核验时间太长，还会有人等着走东侧。":"探头能赶上了。不过仓储还要补送货物，他们不敢赌西侧能马上开放。",failure:a?"请把冷藏货排到前面。探头要赶在巡检员前到。":"探头要先到，冷藏货也得排在信件前面。",
-          note:"两组看过这份发车顺序。",
-          board:()=>'<div class="so-lineup">'+ranges.map((_,i)=>'<div>18:'+String(30+5*i)+'<strong>'+(jobs[entered[i]]||"空车")+'</strong></div>').join("")+'</div><div class="so-options">'+
+        const jobs={c:"鲜鱼",p:"仪器",m:"邮件",i:"检查员"};
+        const first=a?"鲜鱼":"仪器";
+        model={kind:"order",title:"接班的司机该按什么顺序送？",
+          prompt:task("第一班送"+first+"。鲜鱼要比邮件早，仪器要比检查员早。","依次点下面四项，再点已选项可撤回。","系统会按顺序安排四班车。"),
+          opening:a?"鱼怕放坏，得比邮件早走。仪器得先上船摆好，检查员到了才能用。":"仪器得先上船摆好，检查员到了才能用。鲜鱼也得比邮件早走，免得放坏。",
+          react:()=>entered[0]!== (a?"c":"p")?"咱们说好了，第一班要送"+first+"。":a?"检查员到之前，仪器得先到。":"第一班安排好了。别忘了鲜鱼要比邮件先走。",
+          good:a?"鲜鱼能先走了。可西边要是一直没消息，临时来帮忙的人怎么过来？":"仪器能先走了。可仓库还有货要补送，要是西边还没消息怎么办？",
+          failure:a?"先送鲜鱼。检查员得等仪器先走，才能出发。":"先送仪器。还得保证鲜鱼比邮件先走。",
+          note:"两组都看过发车顺序了。",
+          board:()=>'<div class="so-lineup">'+ranges.map((_,i)=>'<div>18:'+String(30+5*i)+'<strong>'+(jobs[entered[i]]||"还没选")+'</strong></div>').join("")+'</div><div class="so-options">'+
             Object.keys(jobs).map(k=>button(k,jobs[k],(entered.includes(k)?(entered.indexOf(k)+1)+" · ":"＋ ")+jobs[k])).join("")+'</div>'};
       }
       if(!model){
         // Promises must meet both crews' needs. Several offers work and leave
         // different reserves. No need to optimize a score or earn a reward.
         const [topic,l,r,offers,ask,reply]=trade?(counter?
-          (a?["安排交班后援","接应","替班",["领班带队","分组替岗","值班小组","后备班组"],"有人一时走不开，就需要一组接应、一组顶上。能凑够两边的人吗？","接应和替班都够了，我可以放心调人了。"]:
-          ["安排还车后援","送车","接车",["装车班","拖运班","码头外勤","仓库内勤"],"万一来不及，谁去送车，谁在邻舱接？两边都需要帮手。","接车的人在场，我就不担心找不到车了。借车的事说定了。"]):
-          (a?["给出盘点回报","清点","录单",["库房员","登记员","点货小组","录单小组"],"我这边还要清点、录单。你帮我看看，哪两组人手足够？","我可以派人来。上次借调的人迟迟没回来，盘点组一直等到换班。"]:
-          ["提出车辆服务","保养","清洁",["洗车组","保养组","维修员","清洁员"],"借车期间的保养和清洁得有人做。两边都能照顾到，我就同意。","车可以借给你们，可下班前要送到装车台。上次有人把车停在了远处。"])):
-          (counter?(a?["调出装卸装备","装车","卸车",["卸货台","装货台","起重架","滑板架"],"机动位不够。你们能否搭一套装备，让补送的物资也能上下车？","有这两件装备帮忙，临时加一批货也能处理。我们同意。"]:
-          ["调出装卸装备","装车","卸车",["起重架","滑板架","装货台","卸货台"],"仓库还有零散的补送件，我需要一套能装能卸的设备。","装卸能力够用了。先送探头，西侧是否能用再等通知。"]):
-          (a?["为冷藏货争取首班","保冷","巡检",["冷库员","巡检员","保冷班","检测班"],"仓储想先运冷藏货。导航如果后发，得先安排好岸上的巡检准备。","保冷和巡检都有准备了，我们同意首班先送冷藏货。"]:
-          ["为探头争取首班","保冷","巡检",["检测班","保冷班","冷库员","巡检员"],"导航申请先送探头。余下的货还得在岸上等一会儿，谁来照看？","有足够的人手护住冷藏货，我们同意首班先送探头。"]));
+          (a?["找人接应和替班","接应","替班",["领班","替班员","接应组","替班组"],"万一有人走不开，谁接他们回来，谁来替班？","两边都有人了，我可以放心派人来帮忙。"]:
+          ["找人送车和接车","送车","接车",["接车组","送车组","码头工人","仓库工人"],"要是到时候太忙，谁把车送回来，谁在这边接车？","两边都有人了，车就不会找不到了。借车的事说定了。"]):
+          (a?["帮林舟清点和登记货物","清点","登记",["库管员","登记员","点货组","登记组"],"我们把人派到码头，谁来帮我们清点和登记货物？","人可以借给你们。上次他们回来晚了，大家等了很久才开始清点。"]:
+          ["帮林舟清洗和保养车子","保养","清洗",["洗车组","保养组","维修员","洗车员"],"车借给你们，清洗和保养谁来做？","车可以借。上次车停得太远，这次下班前得送回装车台。"])):
+          (counter?(a?["选两件装卸工具","装车","卸车",["卸货台","装货台","起重架","卸货板"],"货装得快、卸得快，车才能早点回来接人。你打算用什么工具？","装卸都快了，车能早点回来接人了。"]:
+          ["选两件装卸工具","装车","卸车",["起重架","卸货板","装货台","卸货台"],"要让车早点回来运货，装车和卸车都得快。咱们用什么工具？","装卸都快了，车还能回来再运一趟货。"]):
+          (a?["先送鲜鱼，谁来做出发前的准备？","加冰","试仪器",["冷库员","检查员","冷藏组","检查组"],"鱼装箱时要加冰，仪器也得在码头先试一下。能给我们两边都安排人吗？","有人给鱼加冰，也有人试仪器。那就先送鲜鱼吧。"]:
+          ["先送仪器，谁来做出发前的准备？","加冰","试仪器",["检查组","冷藏组","冷库员","检查员"],"仪器要先试一下。鱼还得等车，得有人往箱里加冰。两边都能安排人吗？","有人给鱼加冰，也有人试仪器。那就先送仪器吧。"]));
         const normal=counter&&!trade?!a:a;
         const weights=normal?[[3,1],[1,3],[4,0],[0,4]]:[[0,4],[4,0],[3,1],[1,3]];
         const meter=j=>entered.reduce((sum,t)=>sum+weights[letters.indexOf(t)][j],0);
-        const marks=(label,m)=>'<div><b>'+label+'</b><span>'+[0,1,2,3,4,5,6].map(i=>'<i class="'+(i<m?'filled':'')+'"></i>').join('')+'</span><strong>'+m+' / 3</strong></div>';
-        model={kind:"set",title:topic,prompt:"组合两项承诺，让两边的可用量都达到 3 格。再次点选可撤回、换提案。",
-          opening:ask,react:()=>meter(0)>=3?l+"够用了。"+r+"还差 "+(3-meter(1))+" 格，你想再加哪一项？":r+"够用了。"+l+"还差 "+(3-meter(0))+" 格，咱们怎么补？",good:reply,note:counter?"两组确认了新的保障条件。":"双方接受了这组交换条件。",
+        const marks=(label,m)=>'<div><b>'+label+'</b><span>'+[0,1,2,3,4,5,6].map(i=>'<i class="'+(i<m?'filled':'')+'"></i>').join('')+'</span><strong>'+m+' 格</strong></div>';
+        model={kind:"set",title:topic,prompt:task("每项能帮上多少忙，用格数表示。"+l+"和"+r+"各要凑够 3 格。","选两项，数字相加。再点可取消。","看系统选两项，分别把数字加起来。"),
+          opening:ask,react:()=>meter(0)>=3?l+"够用了。"+r+"还差 "+(3-meter(1))+" 格，你想再加哪一项？":r+"够用了。"+l+"还差 "+(3-meter(0))+" 格，咱们怎么补？",good:reply,note:l+"和"+r+"都够了。",
           failure:()=>(meter(0)<3?l:r)+"这边还不够。能不能换一项，把缺的补上？",
           board:()=>'<div class="so-meters">'+marks(l,meter(0))+marks(r,meter(1))+'</div><div class="so-options">'+
             offers.map((o,i)=>button(letters[i],o,'<b>'+o+'</b><span>'+l+' +'+weights[i][0]+'　'+r+' +'+weights[i][1]+'</span>'+stamp(letters[i]))).join("")+'</div>'};
@@ -170,12 +181,12 @@
       if(!final)return "";
       if(trade){
         const ts=[...saved[0]].map(t=>"13:"+String(15*letters.indexOf(t)).padStart(2,"0"));
-        const labels=a?["库房员","登记员","点货小组","录单小组"]:["洗车组","保养组","维修员","清洁员"];
-        return band(a?"借调":"借车",ts.join("、")+"　·　"+[...saved[1]].map(t=>labels[letters.indexOf(t)]).join(" + "));
+        const labels=a?["库管员","登记员","点货组","登记组"]:["洗车组","保养组","维修员","洗车员"];
+        return band(a?"借人":"借车",ts.join("、")+"　·　"+[...saved[1]].map(t=>labels[letters.indexOf(t)]).join(" + "));
       }
-      if(id==="K20")return band("东侧发车",[...saved[1]].map(t=>({p:"探头",i:"巡检员",c:"冷藏货",m:"信件"})[t]).join(" → "));
-      if(id==="K49")return band("暂行路线",(a?"码头":"候船区")+" → "+(saved[1].includes("u")?"东侧桥面":"东侧廊道")+" → 汇合口 → 交接塔");
-      return band("示范记录",a?"箱号、批次对应　·　送出一箱，另两箱复查":"核对箱号、泊位　·　留下一箱，另两箱送出");
+      if(id==="K20")return band("发车顺序",[...saved[1]].map(t=>({p:"仪器",i:"检查员",c:"鲜鱼",m:"邮件"})[t]).join(" → "));
+      if(id==="K49")return band("去交接塔",(a?"码头":"候船区")+" → "+(saved[1].includes("u")?"东边的桥":"东边的走廊")+" → 汇合处 → 交接塔");
+      return band("刚才的示范",a?"核对箱号和批次，送出一箱，留下两箱":"核对箱号和码头，留下一箱，送出两箱");
     }
     const length={pair:2,set:2,order:4,path:4,rows:3}[model.kind];
     function paint(activeToken){
@@ -183,18 +194,18 @@
       const done=final||ctx.valid.includes(code);
       const who=mentor?0:trade?1:((n===0)!==a?2:3);
       const response=done?model.good:entered.length&&!full&&model.react?model.react():full?(typeof model.failure==="function"?model.failure():model.failure):model.opening;
-      const label=final?"交接回执":game?"亲手操作":"过程演示";
+      const label=final?"完成情况":game?"动手操作":"系统演示";
       const tracked=box.querySelector(":focus")?.dataset?.soc;
       box.innerHTML='<div class="so-call"><div class="so-person">'+portrait(who,done)+'<div><strong>'+people[who][0]+'</strong><span>'+people[who][1]+'</span></div><i aria-hidden="true"></i></div>'+
-        '<div class="so-speech" aria-live="polite">'+response+'</div><div class="so-link"><span>●</span> '+(final?"回执已收":"通讯中")+'　'+(mentor?"现场连线":trade?"邻舱频道":"联席频道")+'</div></div>'+
+        '<div class="so-speech" aria-live="polite">'+response+'</div><div class="so-link"><span>●</span> '+(final?"已确认":"通话中")+'</div></div>'+
         '<div class="so-work"><div class="so-title"><b>'+model.title+'</b><span>'+label+'</span></div>'+
         (final?logStrip():'<div class="so-prompt">'+model.prompt+'</div>')+
         '<div class="so-board">'+model.board()+'</div></div>';
       if(tracked)box.querySelector('[data-soc="'+tracked+'"]')?.focus({preventScroll:true});
       if(activeToken&&playing)box.querySelector('[data-soc="'+activeToken+'"]')?.classList.add("so-pulse");
       if(!final&&!playing){
-        const fail={rows:"可以改选每行的处理方式。",path:"点要修改的地标，从那里重画。",order:"点已选项，可重新安排顺序。",set:"请调整提议，照顾双方需求。",pair:"再核对一下要点亮的位置。"};
-        ctx.set(done?code:"", done?model.note:full?fail[model.kind]:("已设置 "+entered.length+" / "+length));
+        const fail={rows:"点另一项就能改。",path:"点走错的地方，从那里重选。",order:"点已选项就能撤回，再重新排。",set:"点已选项取消，再换一项。",pair:"点错了可以再点一次取消。"};
+        ctx.set(done?code:"", done?model.note:full?fail[model.kind]:("已选 "+entered.length+" / "+length));
       }
     }
     function enter(t){

@@ -44,7 +44,19 @@ function warn(t, error = false) {
   $("msg").textContent = t;
   $("notice").classList.toggle("error", error);
 }
+function paperConsent(agree) {
+  if (c.delivery !== "PAPER" || s.stage !== "consent") return;
+  if (!agree) return act("consent", { agree:false });
+  if (!data.qual || !data.prior) return warn("请先回答上面两个问题。");
+  return act("consent", {
+    agree:true,
+    eligible:data.qual==="是"?"yes":"no",
+    prior:data.prior==="是"?"yes":"no",
+    paperAcknowledged:true,
+  });
+}
 function consent() {
+  if (c.delivery === "PAPER") return;
   if (!data.agree || (data.agree==="同意" && (!data.qual || !data.prior)))
     return warn("请先完成资格核对并选择是否参加。");
   if (data.agree === "同意" && (!data.contact || !data.quote || !data.sign))
@@ -100,38 +112,63 @@ function questionnaire() {
     `</tbody></table></div><p>${esc(a[j + 4])}</p>${license()}<nav><b id="count"></b><div>` +
     (pageNo
       ? btn("上一页", "turn(0)") +
-        btn("保存副本", "print()") +
+        (c.delivery === "PAPER" ? "" : btn("保存副本", "print()")) +
         btn("提交问卷", "submitBase()", "primary")
       : btn("下一页", "turn(1)", "primary")) +
     "</div></nav>"
   );
 }
+function reviewCard(card, index, observe=false) {
+  const parts=card.facts.map(([label,value],i)=>{
+    const done=label==="帮上了什么忙";
+    return '<div class="fact'+(done?' outcome':'')+'"><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>';
+  }).join("");
+  return '<div class="record"'+(observe?' data-episode="'+esc(card.id)+'"':'')+'>'+
+    '<div class="rec-top"><span class="rec-index">'+String(index+1).padStart(2,"0")+'</span><strong>'+esc(card.title)+'</strong><span class="rec-mode">'+esc(card.method)+'</span></div>'+
+    '<dl class="facts">'+parts+'</dl></div>';
+}
 function review() {
-  const a = c.docs["04"];
-  // Order and wording follow 兴趣前测.py and the six-item review sheet.
-  const labels = ["实际型活动", "研究型活动", "艺术型活动", "社会型活动", "企业型活动", "常规型活动"];
-  if (!Array.isArray(s.scores) || s.scores.length !== labels.length ||
-      s.scores.some((v) => !Number.isInteger(v) || v < 0 || v > 20)) {
+  const a=c.docs["04"];
+  // Fixed questionnaire order. No alignment with a task, matching score or classification.
+  const kinds=[
+    ["实际型","动手制作、安装、修理东西"],
+    ["研究型","观察、做实验、查找原因"],
+    ["艺术型","写作、作曲、设计画面"],
+    ["社会型","教别人、提供帮助或照顾"],
+    ["企业型","组织团队、谈合作、推销"],
+    ["常规型","整理资料、核对和记录数字"]
+  ];
+  if(!Array.isArray(s.scores)||s.scores.length!==6||
+     s.scores.some(v=>!Number.isInteger(v)||v<0||v>20))
     return "<h1>回看暂不可用</h1><p>本场自评记录不完整，请联系主持人核对。</p>";
-  }
-  return `<h1>${esc(a[0])}</h1>${para([
-    a[1],
-    a[2].replace("[统一回看时长]", c.times.review + " 秒").replace("[核准结束方式]", "“结束回看”"),
-  ])}
-    <div class="columns">
-      <section><h2>工作活动自评</h2>
-        <p>以下六项来自任务前的问卷。每项合计五道题，范围为 0–20 分，按固定顺序列出。</p>
-        <dl class="scores">${labels.map((label, i) =>
-          `<div><dt>${label}</dt><dd>${s.scores[i]}</dd></div>`).join("")}</dl>
-        <small>分数越高，表示你在这次问卷里越喜欢做这类活动。任务中的选择没有计入这些分数。</small>
-      </section>
-      <section><h2>本次任务记录</h2>
-        ${s.cards.map((card, i) => `<div class="record" data-episode="${esc(card.id)}"><small>记录 ${i + 1}</small><p>${esc(card.text)}</p></div>`).join("") ||
-          "<p>本次没有确认活动。</p>"}
-      </section>
-    </div><nav class="actions">${go("结束回看", "write")}</nav>${license()}`;
+  const max=c.times.review%60===0?c.times.review/60+" 分钟":c.times.review+" 秒";
+  const note=a[2].replace("[统一回看时长]",max).replace("[核准结束方式]","「结束回看」");
+  const scores=kinds.map(([label,example],i)=>
+    '<div><dt><b>'+esc(label)+'</b><span>'+esc(example)+'</span></dt><dd>'+s.scores[i]+'<small> / 20</small></dd></div>').join('');
+  const cards=s.cards.map((card,i)=>reviewCard(card,i,true)).join('')||
+    '<p>你没有确认过活动，所以这里没有任务记录。</p>';
+  return '<h1>'+esc(a[0])+'</h1><p class="rec-lead">'+esc(a[1])+'</p>'+
+    '<div class="rec-grid"><section class="rec-self"><h2>问卷里，你喜欢做什么？</h2>'+
+      '<p>每类 5 道题，满分 20 分。分数越高，表示你在问卷里越喜欢这类活动。</p>'+
+      '<dl class="scores">'+scores+'</dl><small>这里只用了问卷答案，游戏选择没有计入分数。</small></section>'+
+      '<section class="rec-tasks"><h2>这次，你选了什么？</h2>'+cards+'</section></div>'+
+    '<nav class="actions"><small>'+esc(note)+'</small>'+go("结束回看","write")+'</nav>'+license();
 }
 function research(st) {
+  if (c.delivery === "PAPER" && st === "consent") {
+    return "<h1>请确认参加条件</h1>" +
+      '<section role="group" aria-labelledby="qualPrompt"><p id="qualPrompt">你已满 18 周岁，并且是在读大学生吗？</p>' +
+      options("qual",["是","否"]) + "</section>" +
+      '<section role="group" aria-labelledby="priorPrompt"><p id="priorPrompt">在今天这次实验之前，你看过或玩过这个游戏吗？</p>' +
+      options("prior",["是","否"]) + "</section>" +
+      '<nav class="actions">' + btn("不参加","paperConsent(false)") +
+      btn("已签纸质同意书，继续","paperConsent(true)","primary") + "</nav>";
+  }
+  if (c.delivery === "PAPER" && st === "debrief") {
+    return '<h1>已保存</h1><section>研究编号　<strong id="paperStudyId" style="overflow-wrap:anywhere">' +
+      esc(s.id) + '</strong></section><p>请向实验员领取纸质结束说明，记下研究编号后再结束本场。</p>' +
+      go("结束本场","end");
+  }
   const d = c.docs,
     m = s.materials || [],
     num = {
@@ -189,7 +226,7 @@ function research(st) {
   if (st === "judgment")
     return (
       title +
-      `<section>${esc(a[1].replace("____", String(s.index + 1)).replace("[按本人的真实事实卡显示]", () => s.card.text))}</section>` +
+      reviewCard(s.card,s.index) +
       para(a.slice(2, 4)) +
       options("choice", a.slice(4, 9)) +
       `<label>${esc(a[9])}<textarea id="why"></textarea></label><p>${esc(a[10])}　${s.index + 1} / ${s.cardCount}</p>` +
@@ -243,6 +280,14 @@ function research(st) {
     key = "";
     pending = null;
     data = {};
+    if (c.delivery === "PAPER") {
+      const message=s.done?"谢谢参与。请把电脑交还给实验员。":
+        s.reason==="不同意"?"你已选择不参加。请把电脑交还给实验员。":
+        s.reason==="资格未通过"?"本次不符合参加条件。请把电脑交还给实验员。":
+        "本场已提前结束。请把电脑交还给实验员，并向实验员领取纸质结束说明。";
+      return (fieldMode?"<h1>本场已结束</h1>":"<h1>本次演练已结束</h1>") +
+        para([message]) + btn("返回首页","location.reload()");
+    }
     return (
       (fieldMode?"<h1>本场已结束</h1>":"<h1>本次演练已结束</h1>") +
       para([s.reason || "已完成全部步骤。本页已清除当前场次的访问凭据。"]) +
@@ -266,10 +311,12 @@ function render() {
   pageNo = data.page === 1 ? 1 : 0;
   document.body.className = game ? "game" : st;
   $("clock").textContent = s.paused ? "已暂停" : s.deadline ? timeLeft() : "";
+  const paper=c.delivery==="PAPER";
+  const stageLabel=paper&&st==="consent"?"01　参加条件":stages[st];
   $("stage").innerHTML = st === "ended" ? "" :
-    `<span>${stages[st]}</span><progress value="${parseInt(stages[st], 10)}" max="8" aria-label="当前步骤"></progress>`;
+    `<span>${stageLabel}</span><progress value="${parseInt(stageLabel, 10)}" max="8" aria-label="当前步骤"></progress>`;
   $("foot").innerHTML = previewMode ? previewTools() :
-    st === "ended"
+    st === "ended" || (paper && (st==="consent"||st==="debrief"))
       ? ""
       : `<small>研究编号　${s.id.slice(0, 8)}</small>` +
         btn("退出本场", `if(confirm('确认退出本场吗？退出后无法继续。'))act('exit')`, "danger");

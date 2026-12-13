@@ -11,6 +11,48 @@ export const digest = (bytes) => createHash("sha256").update(bytes).digest("hex"
 function requireField(ok, key) {
   if (!ok) throw Error("正式版未启动，请核对：" + key);
 }
+// On-site paper delivery. This carries a researcher's report, not a verified
+// institutional document. Keep its provenance separate from electronic consent.
+const scoring = "M30-RIASEC-0-4-HOLD";
+export const paperItemsHash = digest(JSON.stringify({
+  items:template.items, choices:template.choices, order:demo.interest_measure.fixed_dimension_order, scoring,
+}));
+export function paperDocuments() {
+  const d = structuredClone(template);
+  delete d["01"];
+  delete d["08"];
+  d["02"][1] = "第 1 页，共 2 页";
+  d["02"][8] = "第 2 页，共 2 页";
+  return d;
+}
+export function paperConfig() {
+  return {
+    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P1",
+    candidate_only:false, formal_mode_enabled:true, tasks:demo.tasks,
+    timing_seconds:demo.timing_demo_only_seconds,
+    allocation:{method:"randomized_permuted_blocks",block_size:4,ratio:{GAME:1,SCENARIO:1}},
+    interest_measure:{
+      instrument_version:"M30-ZH-"+paperItemsHash.slice(0,12),
+      fixed_dimension_order:demo.interest_measure.fixed_dimension_order,
+    },
+  };
+}
+function siteRelease(folder, load, r, hash) {
+  requireField(r.study==="HCII1103" && r.stage==="S2" && r.delivery==="PAPER" &&
+    r.cap===20 && r.limitType==="STAGE_ASSIGNMENTS" && r.scoring===scoring &&
+    /^[a-f0-9]{64}$/.test(r.build), "现场版本、计分和本阶段分配上限");
+  const {json:site}=load("site.json",r.siteSha256);
+  requireField(site?.basis==="USER_REPORTED" && typeof site.reference==="string" && site.reference.trim() &&
+    Number.isFinite(Date.parse(site.recordedAt)) && site.questionnaireSha256===paperItemsHash &&
+    site.writtenApprovalOrExemptionReported===true && site.questionnaireAndScoringMatchReported===true &&
+    site.paperConsentAndDebriefReported===true, "现场确认来源、范围与问卷版本");
+  const {json:config}=load("config.json",r.configSha256);
+  const {json:docs}=load("docs.json",r.docsSha256);
+  requireField(equal(config,paperConfig()) && equal(docs,paperDocuments()),"现场配置和题本");
+  const rules={protocol:config.config_version,consent:"PAPER",prompt:"05-"+digest(JSON.stringify(docs["05"])).slice(0,12),
+    score:scoring,cap:r.cap,limitType:r.limitType,stop:null,snapshot:null};
+  return {folder,config,docs,rules,hash,program:r.build,materials:[],delivery:"PAPER",basis:site.basis};
+}
 function releaseConfig() {
   if (process.argv.includes("--fingerprint")) return null;
   const requested = process.env.S2_RELEASE;
@@ -39,6 +81,7 @@ function releaseConfig() {
     }
   }
   const {json:r, hash} = load("release.json");
+  if (r?.source === "SITE_CONFIRMED") return siteRelease(folder,load,r,hash);
   requireField(r?.study === "HCII1103" && r.stage === "S2" && r.source === "AUTHORIZED",
     "研究、阶段与来源");
   for (const key of ["teamAttestation", "approvalCoversStudy2", "instrumentApproved", "storageApproved"])
@@ -98,9 +141,11 @@ function releaseConfig() {
 // Always load deployment metadata from a separate local folder. No switch
 // changes source labels on in-memory rehearsal sessions or exported files.
 export const release = releaseConfig();
+export const paperMode = release ? release.delivery==="PAPER" :
+  process.env.S2_TEST==="1" && process.env.S2_PAPER_TEST==="1";
 export const cfg = release ? release.config : demo,
   rules = release ? release.rules : JSON.parse(read("settings.json")),
-  docs = release ? release.docs : template,
+  docs = release ? release.docs : paperMode ? paperDocuments() : template,
   tasks = cfg.tasks,
   times = release ? cfg.timing_seconds : cfg.timing_demo_only_seconds;
 // The same build-specific work samples drive both conditions. Never trust
@@ -140,15 +185,15 @@ for (const task of tasks) {
     const id=o.activity_id, lab=labs[id];
     const has=x=>typeof x==="string" && !!x.trim();
     check(/^K\d\d$/.test(id)&&!options.has(id)&&o.cost===1&&o.title&&o.outcome_id&&lab&&
-        o.clue===lab.clue&&o.goal_contribution===lab.goal&&
+        o.title===lab.plainTitle&&o.clue===lab.clue&&o.goal_contribution===lab.goal&&
         [lab.clue,lab.goal,lab.question,lab.adjust].every(has));
     for(const p of ["A","B"]){
-      check([lab.plans[p].title,lab.plans[p].desc,lab.plans[p].feedback].every(has));
+      check([lab.plans[p].title,lab.plans[p].desc,lab.plans[p].feedback,lab.plans[p].reviewProblem].every(has));
       const {routes:r}=lab;
       check(equal(r[p+"X"].steps.slice(0,2),r[p+"Y"].steps.slice(0,2)));
       for(const a of ["X","Y"]){
         const q=r[p+a];
-        check([q.result,lab.changes[a].title,lab.changes[a].desc].every(has));
+        check([q.result,q.reviewBenefit,lab.changes[a].title,lab.changes[a].desc].every(has));
         check(q.steps.length===3&&q.steps.every(st=>has(st.title)&&st.valid.length&&
             st.valid.every(v=>typeof v==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(v))&&
             new Set(st.valid).size===st.valid.length));
@@ -180,6 +225,7 @@ export const fresh = () => ({
   token: uid(),
   source: cfg.source_status,
   protocol: rules.protocol,
+  delivery: paperMode ? "PAPER" : "SCREEN",
   config: cfg.config_version,
   stage: "consent",
   start: Date.now(),
@@ -249,17 +295,25 @@ function makeCard(s) {
   check(events[0]?.event_type === "confirm" && steps.length === s.step &&
     steps.every((e) => e.executor === (s.arm === "GAME" ? "participant" : "system")));
   const lab=labs[s.chosen];
-  let text="你选择了「"+o.title+"」。";
-  if(s.plan) text+="你选了方案「"+lab.plans[s.plan].title+"」。";
-  const prefix=actor==="system"?"系统展示了":"你完成了";
-  if(steps.length)text+=prefix+steps.slice(0,2).map(e=>e.detail).join("、")+"。";
-  if(s.feedbackShown)text+="当时显示："+lab.plans[s.plan].feedback;
-  if(s.change)text+="你随后选择「"+lab.changes[s.change].title+"」。";
-  if(steps[2])text+=prefix+steps[2].detail+"。";
-  text+=steps.length<3?"活动未完成。":shown?"系统显示："+route(s).result:"未记录结果展示。";
+  // Each fact comes from this attempt only. The review, judgment and CSV share one account.
+  const plan=lab.plans[s.plan], revision=lab.changes[s.change];
+  const complete=steps.length===3;
+  const method=!steps.length?"还没有完成操作":actor==="participant"
+    ?(complete?"你亲手完成":"你完成了部分操作")
+    :(complete?"你选择，系统演示":"系统演示了部分步骤");
+  const facts=[];
+  if(plan) facts.push(["你先选了",plan.title]);
+  if(!complete && steps.length)facts.push([actor==="system"?"系统演示了":"你做了",steps.map(e=>e.detail).join("、")]);
+  if(s.feedbackShown)facts.push(["遇到的问题",plan.reviewProblem]);
+  if(revision)facts.push(["你接着选了",revision.title]);
+  if(!complete)facts.push(["进度","活动未完成。"]);
+  else if(!shown)facts.push(["进度","步骤已做完，未记录结果展示。"]);
+  else facts.push(["帮上了什么忙",route(s).reviewBenefit]);
+  const title=o.title;
+  const text=[title+"（"+method+"）",...facts.map(([k,v])=>k+"　"+v)].join("\n");
   s.cards.push({
     id: uid(), event_id: current(s).event_id, activity_id: s.chosen,
-    text, actor, seq: events.map((e) => e.seq), order: events[0].seq,
+    text, title, method, facts, actor, seq: events.map((e) => e.seq), order: events[0].seq,
   });
 }
 function finish(s, why, end) {
@@ -347,16 +401,21 @@ export function change(s, p, db) {
     if (p.agree) {
       check(
         ["yes", "no"].includes(p.eligible) && ["yes", "no"].includes(p.prior) &&
-        p.credential === s.id.slice(0, 8) &&
-        typeof p.quote === "boolean" && typeof p.contact === "boolean",
+        (paperMode ? p.paperAcknowledged === true && p.credential === undefined &&
+          p.quote === undefined && p.contact === undefined :
+          p.credential === s.id.slice(0, 8) &&
+          typeof p.quote === "boolean" && typeof p.contact === "boolean"),
       );
+      if (paperMode) s.paperAcknowledged = true;
       s.eligible = p.eligible === "yes" && p.prior === "no";
       if (s.eligible) {
         s.person = "P" + uid();
         s.prior = p.prior;
-        s.credential = p.credential;
-        s.quote = p.quote;
-        s.contact = p.contact;
+        if (!paperMode) {
+          s.credential = p.credential;
+          s.quote = p.quote;
+          s.contact = p.contact;
+        }
       }
     }
     s.agree = p.agree;
@@ -623,7 +682,7 @@ export function view(s) {
     paused,
     reason,
     form: s.forms[stage],
-    materials: ["consent", "debrief"].includes(stage)
+    materials: !paperMode && ["consent", "debrief"].includes(stage)
       ? (release ? release.materials : s.materials) : undefined,
     cardCount: s.cards.length,
     ...(stage === "review"

@@ -252,3 +252,71 @@ dd { margin: 0; font-weight: 700; color: var(--accent); font-variant-numeric: ta
   .choices label:has(input:not(:checked)) { display: none; }
 }
 
+
+/* Review and later judgment use identical wording. The two sources have separate headings. */
+body.review main,body.judgment main{width:min(1160px,95%)}
+body.review article,body.judgment article{padding:clamp(18px,2.1vw,30px)}
+body.review header{padding-block:10px}
+body.review #stage{margin-bottom:8px}
+body.review h1{margin-bottom:3px;font-size:25px}
+body.review .rec-lead{margin:2px 0 16px;color:#455f61;line-height:1.55}
+.rec-grid{display:grid;grid-template-columns:minmax(300px,.83fr) minmax(450px,1.35fr);gap:clamp(16px,2vw,28px);align-items:start}
+.rec-grid section{margin:0;border-radius:14px;min-width:0}
+.rec-grid h2{margin:0 0 9px;font-size:19px;line-height:1.45}
+.rec-self{padding:18px;background:#f0f6f4}
+.rec-self p,.rec-self small{font-size:14px;line-height:1.6;margin:0}
+.rec-self .scores{margin:10px 0 12px}
+.rec-self .scores>div{display:flex;align-items:center;justify-content:space-between;gap:5px;border-bottom:1px solid #d2e3df;padding:8px 0}
+.rec-self .scores dt{line-height:1.47}
+.rec-self .scores dt span{display:block;color:#455d5e;font-size:14px}
+.rec-self .scores dd{font-size:20px;color:#115955;font-weight:700;white-space:nowrap;line-height:1.4;margin:0}
+.rec-self .scores dd small{font-size:13px;font-weight:500}
+.rec-grid .rec-tasks{background:none;padding:0}
+.rec-tasks .record,.judgment .record{border:1px solid #d7e4e0;border-radius:12px;background:#fff;padding:12px 16px}
+.rec-tasks .record+.record{margin-top:10px}
+.rec-top{display:flex;align-items:center;gap:10px;line-height:1.4;flex-wrap:wrap}
+.rec-top strong{font-size:17px}
+.rec-index{font-size:14px;letter-spacing:.04em;color:#11645c;font-weight:700}
+.rec-mode{font-size:13px;color:#3d5b60;margin-left:auto}
+.facts{display:grid;row-gap:4px;margin:8px 0 0;font-size:15px;line-height:1.5}
+.facts .fact{display:grid;grid-template-columns:7em 1fr;gap:6px}
+.facts dt{color:#52696a;font-weight:500}
+.facts dd{margin:0;min-width:0}
+.facts .outcome{color:#0e554e}
+.facts .outcome dt{color:inherit;font-weight:700}
+body.review nav.actions{justify-content:space-between;align-items:center;margin:15px 0 0}
+body.review nav.actions small{flex:1 1 320px}
+body.judgment .record{background:#f5faf8;margin:10px 0}
+@media(max-width:895px){
+  .rec-grid{grid-template-columns:1fr}
+  .rec-self .scores{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+}
+@media(max-width:680px){
+  .rec-self .scores{grid-template-columns:1fr}
+  .facts .fact{grid-template-columns:6.6em 1fr}
+  .rec-mode{margin-left:0}
+}
+
+.facts dd{color:#213f42;font-weight:400}
+.facts .outcome dd{color:#12645d;font-weight:600}
+@media(min-width:896px) and (max-height:820px){
+  body.review header{padding:6px 0}
+  body.review article{padding:16px 22px}
+  body.review #stage{margin-bottom:5px}
+  body.review h1{font-size:22px;margin:0}
+  body.review .rec-lead{margin:3px 0 12px;font-size:15px}
+  .rec-grid h2{margin-bottom:6px;font-size:18px}
+  .rec-tasks .record{padding:10px 14px}
+  .rec-tasks .record+.record{margin-top:8px;padding-top:10px}
+  .rec-tasks .facts{margin-top:6px;row-gap:2px}
+  .rec-self{padding:14px 18px}
+  .rec-self .scores>div{padding:6px 0}
+  body.review nav.actions{margin-top:10px}
+}
+@media(min-width:896px) and (max-height:720px){
+  body.review header{padding:4px 0}
+  body.review article{padding:12px 18px}
+  .rec-tasks .record,.rec-tasks .record+.record{padding-block:7px}
+  .rec-tasks .facts{margin-top:4px;line-height:1.42}
+  .rec-tasks .record+.record{margin-top:6px}
+}

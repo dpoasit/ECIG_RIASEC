@@ -8,6 +8,7 @@ import {
   cfg,
   labs,
   release,
+  paperMode,
   docs,
   times,
   digest,
@@ -268,6 +269,7 @@ const server = http.createServer(async (req, res) => {
       return send({
         source: cfg.source_status,
         build,
+        delivery: paperMode ? "PAPER" : "SCREEN",
         tasks: cfg.tasks,
         labs,
         times,
@@ -366,7 +368,7 @@ const server = http.createServer(async (req, res) => {
         }
         s = fresh();
         s.build = build;
-        if (!release) s.materials = materials;
+        if (!release && !paperMode) s.materials = materials;
       } else if (path === "/recover") {
         check(role === "host" && single);
         const running = active();

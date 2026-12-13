@@ -65,7 +65,10 @@ async function path(route,game,variant){
    }
    assert(info.includes(opt.clue)&&info.includes(opt.goal_contribution));
    await click('确认活动');
-   assert.equal(await page.innerText('.energy b'),'0');
+   assert.equal(await page.locator('.energy').getAttribute('data-budget'),'0');
+   assert.equal(await page.innerText('.energy'),'已选定活动');
+   assert(!/演示/.test(await page.innerText('#helm')));
+   assert(!/待核|保冷|探头|协商优先级/.test(await page.innerText('body')));
    const branch=['AX','BY','AY','BX'][variant];
    const before=await page.innerText('.dispatch');
    await decide(page,branch[0]);

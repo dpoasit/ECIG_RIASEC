@@ -20,7 +20,7 @@
         <path d="M6 21h24l-5 7H11ZM17 7v11H8ZM20 10l8 8h-8Z" fill="#fffcf5"/>
         <circle cx="26" cy="9" r="2.5" fill="#f3bd75"/>
       </svg>工作活动兴趣研究</b>
-      <small class="synthetic">SYNTHETIC · 仅限虚构信息</small>
+      <small class="synthetic">SYNTHETIC · 仅限虚构信息 · v4.2</small>
       <strong id="clock" role="timer"></strong>
     </header>
     <div id="stage"></div>
@@ -46,6 +46,8 @@
           .replaceAll("<", "&lt;")
           .replaceAll(">", "&gt;")
           .replaceAll('"', "&quot;");
+    // The desktop link can simplify the view but never changes the data source.
+    const studentEntry=location.pathname==="/" && location.hash==="#student";
     let fieldMode=false;
     let s,
       c,
@@ -283,11 +285,12 @@
       const status = await api("status");
       if (c.source !== status.source || c.build !== status.build) throw Error("服务版本已改变，请重新打开页面。");
       singleMode = status.single;
-      if (!fieldMode && !singleMode && status.available) return startSession();
+      if (!fieldMode && !studentEntry && !singleMode && status.available) return startSession();
       document.body.className = "welcome";
       $("clock").textContent = $("stage").textContent = $("foot").textContent = "";
       app.innerHTML = homePage(status);
-      $("foot").innerHTML = fieldMode ? "<small>请按屏幕提示操作。有疑问请联系现场主持人。</small>" : '<small>仅供团队演练，请使用虚构资料。请勿填写个人信息。</small><small>V4　/　' + esc(status.build.slice(0, 10)) + '</small>';
+      if (fieldMode || studentEntry) return;
+      $("foot").innerHTML = '<small>仅供团队演练，请使用虚构资料。请勿填写个人信息。</small><small>v4.2　/　' + esc(status.build.slice(0, 10)) + '</small>';
     }
     async function startSession() {
       if (navigating || key) return;
@@ -347,8 +350,9 @@
     }
     async function init() {
       const info=await api("status");
-      fieldMode=info.source==="AUTHORIZED";
+      fieldMode=["AUTHORIZED","SITE_CONFIRMED"].includes(info.source);
       if(fieldMode){document.querySelector(".synthetic").textContent="Study 2　·　本机场次";document.title="潮汐方舟";}
+      else if(studentEntry){document.querySelector(".synthetic").textContent="SYNTHETIC · 仅供演练 · 请勿填写真实资料";document.title="潮汐方舟 · 演练";}
       if (role) {
         staffLogin();
         singleMode = (await api("status")).single;
@@ -358,8 +362,8 @@
         return;
       }
       c = await api("config");
-      if(!["SYNTHETIC","AUTHORIZED"].includes(c.source))throw Error("服务类型未知，请核对。");
-      if (fieldMode !== (c.source==="AUTHORIZED")) throw Error("场次与服务类型不符，请联系主持人。");
+      if(!["SYNTHETIC","AUTHORIZED","SITE_CONFIRMED"].includes(c.source))throw Error("服务类型未知，请核对。");
+      if (fieldMode !== (["AUTHORIZED","SITE_CONFIRMED"].includes(c.source))) throw Error("场次与服务类型不符，请联系主持人。");
       if (!fieldMode && !key && location.hash === "#game") return preview("GAME");
       if (!fieldMode && !key && location.hash === "#scenario") return preview("SCENARIO");
       if (key) await refreshState();

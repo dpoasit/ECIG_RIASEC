@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
-import { labs, cfg, rules, release, times, shuffle, check, iso } from "./engine.mjs";
+import { labs, cfg, rules, release, paperMode, times, shuffle, check, iso } from "./engine.mjs";
 const headers = fileURLToPath(new URL("headers", import.meta.url)),
   src = cfg.source_status;
 // Freeze field order and destinations together with the running application.
@@ -69,7 +69,7 @@ const cell = (v) => {
   );
 };
 export function exportAll(dir, list, p, blind, build) {
-  check(src === (release ? "AUTHORIZED" : "SYNTHETIC") && list.every((s) =>
+  check(src === (release ? (paperMode ? "SITE_CONFIRMED" : "AUTHORIZED") : "SYNTHETIC") && list.every((s) =>
     s.source === src && s.build === build && s.config === cfg.config_version && s.protocol === rules.protocol,
   ));
   const out = dir + "/" + src + "-" + (blind ? "blind" : "full") + "-" +
@@ -167,7 +167,7 @@ export function exportAll(dir, list, p, blind, build) {
       "同意记录",
       person,
       s.consentTime,
-      rules.consent,
+      paperMode ? "PAPER" : rules.consent,
       s.eligible,
       s.prior,
       s.agree,
@@ -309,7 +309,7 @@ export function exportAll(dir, list, p, blind, build) {
         c.seq[0],
         c.seq.at(-1),
         c.actor,
-        "card-4-branch",
+        "card-4.2-plain",
         c.seq.join("|"),
         c.jShown,
         c.judged,
@@ -336,7 +336,7 @@ export function exportAll(dir, list, p, blind, build) {
   for (const [name,key,h] of schema) csv(name,h,tables[key] || []);
   csv(
     "受限/同意记录.csv",
-    "来源,人码,时间,版本,资格,既往接触,主同意,引用,复联," +
+    "来源,人码,时间,版本,资格,既往接触," + (paperMode ? "本人确认已签纸质同意书" : "主同意") + ",引用,复联," +
       (release ? "电子凭据" : "演练凭据") + ",说明人,说明版本",
     tables.同意记录 || [],
   );
@@ -349,6 +349,7 @@ export function exportAll(dir, list, p, blind, build) {
     "受限/日志.json",
     JSON.stringify(list.map((s) => ({
       source: src, id: s.id, rounds: s.rounds, logs: s.logs,
+      ...(paperMode ? {paperAcknowledged:s.paperAcknowledged,acknowledgedAt:s.consentTime} : {}),
     }))),
     list.length,
   );
@@ -357,7 +358,9 @@ export function exportAll(dir, list, p, blind, build) {
     stage: "S2",
     time: iso(Date.now()),
     operator: "keeper",
-    range: release ? "all authorized sessions at export time" : "all synthetic sessions at export time",
+    delivery: paperMode ? "PAPER" : "SCREEN",
+    ...(paperMode ? {basis:release?.basis || "SYNTHETIC",consentNote:"仅记录本人在屏幕上确认已签纸质同意书。签名、复联、引用许可和结束说明的发放以现场记录为准。空白不代表许可或拒绝。"} : {}),
+    range: release ? (paperMode ? "all site-confirmed sessions at export time" : "all authorized sessions at export time") : "all synthetic sessions at export time",
     statsCutoff: rules.snapshot || "export time",
     statsNote: "锁分由两名人工盲评者与裁决员另行登记。平台未接入评分表，锁分数未知。",
     build,

@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 assert.equal(process.env.S2_RELEASE, undefined, "测试不允许指定正式目录");
+const paper=process.argv.includes("--paper");
+if (paper) Object.assign(process.env,{S2_TEST:"1",S2_PAPER_TEST:"1"});
 const { fresh, read, change, tick, view, cfg, rehearsalScores } = await import("./engine.mjs");
 
 const {labs}=await import("./engine.mjs");
@@ -16,7 +18,7 @@ const answers=Object.fromEntries(Object.keys(labs).map(id=>[id,labs[id].routes.A
 const root = mkdtempSync(join(tmpdir(), "HCII1103-SYNTHETIC-"));
 const sample = '=虚构，"比较"\n第二行,中文';
 const baseline = Array.from({length: 30}, (_, i) => String(i % 5 + 1));
-const consent = s => ({
+const consent = s => paper ? {eligible:"yes",prior:"no",agree:true,paperAcknowledged:true} : ({
   eligible: "yes", prior: "no", agree: true, quote: false, contact: false,
   credential: s.id.slice(0, 8),
 });
@@ -105,7 +107,7 @@ function edgeCases() {
       assert.equal(s.stage,"review");
       assert.equal(s.cards.length,2);
       assert(s.cards[1].text.includes("未记录结果展示"));
-      assert(!s.cards[1].text.includes(labs[c].routes.AX.result));
+      assert(!s.cards[1].text.includes(labs[c].routes.AX.reviewBenefit));
       assert.equal(s.taskStatus,"中断");
       assert.equal(s.rounds[2].status,"完成");
       assert(s.rounds.every(r => r.activeMs === 1000*cfg.timing_demo_only_seconds.task));
@@ -375,8 +377,8 @@ async function cohort({session,api,keys,build,dir}) {
     assert(p.state.cards.every((card,i) =>
       card.event_id === studyEvent(i).event_id &&
       card.actor === (arm==="GAME"?"participant":"system") &&
-      card.text.includes(arm==="GAME"?"你完成了":"系统展示了") &&
-      card.text.includes(labs[card.activity_id].routes[(j%2?"B":"A")+(j%3?"Y":"X")].result)));
+      card.text.includes(arm==="GAME"?"你亲手完成":"你选择，系统演示") &&
+      card.text.includes(labs[card.activity_id].routes[(j%2?"B":"A")+(j%3?"Y":"X")].reviewBenefit)));
     await p.act("ready");
     assert(p.state.cards.every(e=>!e.shown));
     await p.act("reviewVisible",{id:"wrong"},true);
@@ -416,6 +418,19 @@ async function cohort({session,api,keys,build,dir}) {
   const blind=await api("blind",{review:true,rows:texts},keys.keeper);
   const manifest=JSON.parse(readFileSync(join(exp.out,"manifest.json")));
   assert.equal(manifest.build,build);
+  if (paper) {
+    assert.equal(manifest.source,"SYNTHETIC");
+    assert.equal(manifest.delivery,"PAPER");
+    const logs=JSON.parse(readFileSync(join(exp.out,"受限","日志.json")));
+    // The deliberate overflow case also completed screening, but never got a slot.
+    assert.equal(logs.length,21);
+    assert.equal(logs.filter(s=>s.rounds.length===3).length,20);
+    assert(logs.every(s=>s.paperAcknowledged===true && Number.isFinite(Date.parse(s.acknowledgedAt))));
+    const rows=readFileSync(join(exp.out,"受限","同意记录.csv"),"utf8").trim().split(/\r?\n/);
+    assert.match(rows[0],/本人确认已签纸质同意书/);
+    assert.equal(rows.length,22);
+    assert(rows.slice(1).every(line=>line.endsWith('"true","","","","",""')));
+  }
   assert.equal(manifest.files.filter(f=>f.name.endsWith(".csv")&&!f.name.startsWith("受限/")).length,16);
   for(const item of manifest.files) {
     const bytes=readFileSync(join(exp.out,item.name));
@@ -436,6 +451,10 @@ async function cohort({session,api,keys,build,dir}) {
       const audit=db.prepare("SELECT data FROM audit WHERE id=? ORDER BY seq").all(s.id);
       assert.deepEqual(audit.map(r=>JSON.parse(r.data)),s.logs);
       if(!s.arm) continue;
+      if (paper) {
+        assert.equal(s.paperAcknowledged,true);
+        for(const k of ["credential","contact","quote","materials"]) assert(!(k in s));
+      }
       assert.equal(s.taskStatus,"完成");
       assert(s.rounds.length===3 && s.rounds.every(r=>r.displayed && r.completedSteps===3));
       assert.equal(s.logs.filter(e=>e.event_type==="available").length,12);
@@ -480,6 +499,10 @@ function releaseRejection() {
     source:"AUTHORIZED", study:"HCII1103", stage:"S2", teamAttestation:false,
   }));
   reject({S2_RELEASE:root},/teamAttestation/);
+  writeFileSync(join(root,"release.json"),JSON.stringify({
+    source:"SITE_CONFIRMED", study:"HCII1103", stage:"S2", delivery:"PAPER", cap:21,
+  }));
+  reject({S2_RELEASE:root},/本阶段分配上限/);
   stats.releaseRejection="PASS";
 }
 edgeCases();

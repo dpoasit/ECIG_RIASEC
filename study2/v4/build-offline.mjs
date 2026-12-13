@@ -22,7 +22,7 @@ const config = JSON.stringify({source:"SYNTHETIC",tasks:cfg.tasks,labs,times:cfg
 const index = read("index.html");
 const header = index.slice(index.indexOf("<header>"), index.indexOf("</header>")+9)
   .replace("工作活动兴趣研究", "潮港日志")
-  .replace("SYNTHETIC · 仅限虚构信息", "离线预览 · 不计时，不保存");
+  .replace("SYNTHETIC · 仅限虚构信息 · v4.2", "离线预览 v4.2 · 不计时，不保存");
 const css = [...index.matchAll(/<link rel="stylesheet" href="\/([\w.-]+\.css)"\s*\/>/g)]
   .map(([,name]) => read(name)).join("\n");
 assert.ok(css.includes(".opening"));
@@ -47,7 +47,7 @@ const page = `<!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>潮汐方舟 · 离线预览</title>
+<title>潮汐方舟 v4.2 · 离线预览</title>
 <style>${css}
 .opening .peek{display:flex;flex-wrap:wrap;gap:16px}
 .opening .peek button{padding:14px 24px;font-size:17px}
@@ -74,8 +74,8 @@ function render(){
 }
 app.innerHTML='<div class="opening"><div class="poster" aria-hidden="true">'+
   arkScene(0,"cover").replace("<svg ",'<svg preserveAspectRatio="xMidYMid slice" ')+
-  '</div><div class="titles"><div class="overline">TIDAL ARK　 /　潮港日志　04</div>'+
-  '<h1>潮汐方舟</h1><p>退潮前，方舟要离开这座海港。<br>修复供能，接续补给，完成最后一次交接。</p>'+
+  '</div><div class="titles"><div class="overline">TIDAL ARK　 /　潮港日志</div>'+
+  '<h1>潮汐方舟</h1><p>今天傍晚，方舟要离开这座海港。<br>修好主灯，装上补给，告诉接班的人该怎么走。</p>'+
   '<div class="peek">'+btn("预览游戏组","preview('GAME')","launch")+btn("预览情境组","preview('SCENARIO')","quick")+
   '</div></div><div class="routeLine">'+course.map((p,i)=>'<span><i>0'+(i+1)+'</i>'+p+'</span>').join('<em></em>')+'</div></div>'+
   '<div class="shortcuts"><div><b>仅供试玩</b><p>跳过问卷和随机分组。可随时切换组别或跳到其他任务。关闭即清空。</p></div>'+

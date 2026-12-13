@@ -38,21 +38,21 @@
         return routed?' L'+k+' '+q+' L'+k+' '+v+' L'+u+' '+v:' C'+k+' '+q+' '+k+' '+v+' '+u+' '+v;
       }).join("");
       const low=a?229:65;
-      out+=R(25,low-35,620,70,"#112c35","#274955")+T(334,low+6,a?'窗沿支架   /   上行区':'检修槽支架   /   下行区',muted,15);
+      out+=R(25,low-35,620,70,"#112c35","#274955")+T(334,low+6,a?'新电线从上面的窗边绕过':'新电线从下面的金属槽绕过',muted,15);
       for(let i=0;i<6;i++){
         const f=xx=>a?group(xx,low,L("M-12 0L0 -8L12 0L0 8Z","#3c6877")+L("M-9 -10V10","#3c6877",1)):
           group(xx,low,L("M-13 -5q6 -5 12 0t12 0 M-13 7q6 -5 12 0t12 0","#3c6877",2));
         out+=f(55+i*27)+f(612-i*27);
       }
       out+=L("M55 152H612","#42606a",15)+L("M55 152H612","#0d1b25",6,"14 7")+
-       R(296,134,76,36,"#482f34","#c17668",5)+T(334,158,"× 断点",rose,16);
+       R(296,134,76,36,"#482f34","#c17668",5)+T(334,158,"× 断线",rose,16);
       for(const [i,[u,v]] of pts.entries()){
         out+=R(u-11,yy(1)-16,22,118,"#173c49","#326172",5);
         for(let j=1;j<=3;j++)out+=C(u,yy(j),8,"#0b1e2b",muted,2);
       }
       out+=L(d,"#081c26",15)+L(d,line.includes('_')?'#779ca7':tone,9)+L(d,"#214e5b",4);
       if(n===3)out+=L(d,tone,2);else if(n>=2||s.run)out+='<path d="'+d+'" class="c-charge" fill="none" stroke="'+tone+'" stroke-width="3" stroke-dasharray="7 14"/>';
-      for(const [u,name] of [[55,'入口'],[613,'出口']]){
+      for(const [u,name] of [[55,'电源'],[613,'主灯']]){
         out+=C(u,152,27,"#14222b","#65818c",2)+C(u,152,20,ink,tone,5)+C(u,152,9,n>1||s.run?tone:"#396271")+
         T(u,a?113:201,name,white,15);
       }
@@ -62,7 +62,7 @@
             const chosen=+line[i]===j;
             const dot=C(u,yy(j),chosen?16:12,chosen?gold:"#112b38",chosen?white:muted,2)+
               T(u,yy(j)+5,chosen?'✓':'+',chosen?ink:mint,16);
-            out+=place("post"+i+j,"支架"+(i+1)+" 档位"+j,u-32,yy(j)-21,64,42,dot);
+            out+=place("post"+i+j,"第"+(i+1)+"列 圆点"+j,u-32,yy(j)-21,64,42,dot);
           }
         }else{
           const marked=art.slice(0,2).includes(String(i+1))&&n>=2,tag=art[2]==='o';
@@ -72,22 +72,25 @@
               ring=R(u-26,v-21,52,42,tag?ink:gold,gold,tag?18:5)+
                (x?L("M"+(u-12)+" "+v+"h23m-10 -10l10 10 -10 10",tag?gold:ink,4):T(u,v+6,i<2?"入":"出",tag?gold:ink,20));
             }else if(n===2)ring+=T(u,v+5,"+",ink,14);
-            out+=add("flag"+(i+1),"第"+(i+1)+"处管接头",u-37,v-27,74,54,ring,2);
+            out+=add("flag"+(i+1),"第"+(i+1)+"个接线点",u-37,v-27,74,54,ring,2);
           }else out+=ring;
         }
       }
       const ready=!s.v.includes("_");
-      title=["勾出管路的轮廓","做一张试亮图",x?"沿线标出流向":"给两端上标记","旁路施工图"][n];
-      detail=["每根支架各取一个圆点，连成绕行线。换一个点就能重画这一段。",
-        "试换弯管和管身颜色，再试亮整条路径。颜色和曲线可以自由搭配。",
-        (x?"在左右两半各挑一个接头放箭头。":"在左右两半各挑一个接头标明进、出口。")+"可以换标记的外形。",
-        (a?"沿窗":"沿槽")+"铺设的"+(routed?"折角":"圆弧")+"管线已经点亮。"+(x?"箭头朝向出口。":"首尾标记区分了进出方向。")][n];
-      subtitle=n===0?"四处可移动支点":n===1?"弯管与着色":n===2?"第二次标绘":"管路留图";
-      if(n===1)tools=tool([["r","圆弧"],["a","折角"],["m","海绿"],["j","琥珀"],["run",s.run?"✦  已试亮":"▷  试亮管路"]]);
+      title=["把断线两端连起来","试试能不能通电",x?"加上电流方向箭头":"标明哪里进电、哪里出电","新线路已经通电"][n];
+      const side=a?"窗边":"下方金属槽";
+      detail=[
+        op===1?"从左往右看，每列点一个「＋」。四列都点过，电源和主灯就连起来了。点同一列的别处能改线。":"系统在四列圆点里各选一点，把电源和主灯接起来。",
+        op===1?"先选圆弧或折角，再选一种颜色，最后点「通电测试」。":"系统选好线条形状和颜色，再通电测试。",
+        op===1?"先选方牌或圆牌，再在线路左半边和右半边各点一个「＋」。"+(x?"箭头会指向主灯。":"左边标「入」，右边标「出」。"):
+          "系统在线路左边和右边各选一个点，"+(x?"画上指向主灯的箭头。":"分别标上「入」和「出」。"),
+        "新线路从"+side+"绕过了断线的地方。"+(x?"箭头指向主灯。":"电流从「入」流向「出」。")][n];
+      subtitle=["选接线点","选线条和颜色","标方向","供电线路图"][n];
+      if(n===1)tools=tool([["r","圆弧"],["a","折角"],["m","浅绿"],["j","金黄"],["run",s.run?"✓  已通电":"▷  通电测试"]]);
       if(n===2)tools=tool([["f","实心方牌"],["o","空心圆牌"]]);
-      note=n===0?(ready?"轮廓已连通，可换点重画":"还剩 "+(s.v.split("_").length-1)+" 根支架未标定"):
-           n===1?(!ready?"各选一种弯管和颜色":s.run?"供能已从入口流向出口":"请试亮刚才的配色"):
-           n===2?ready?"两段标记已就位，可换位置":"定好标牌样式，在左右两半各标一处":"";
+      note=n===0?(ready?"四个点已连好，可以换点调整":"还有 "+(s.v.split("_").length-1)+" 列没选点"):
+           n===1?(!ready?"选一种线条和一种颜色":s.run?"电流已从电源流到主灯":"点「通电测试」查看效果"):
+           n===2?ready?"两边都已标好，可以换位置":s.v[2]==="_"?"先选方牌或圆牌":"左右两边各点一个圆点":"";
       code=n===1&&!s.run?"":s.v;
     }
 
@@ -117,14 +120,14 @@
         out+='<g transform="translate(92,88) scale(.63)">'+coast(0,0,0)+coast(520,0,1)+'</g>';
         out+=L("M46 149H79V78H594V149H624M79 149V223H594V149","#557d87",6)+
           L("M79 223H594","#1a2a33",3,"13 8");
-        for(const [u,name] of [[39,"起点"],[628,"接班"]])out+=C(u,149,25,ink,muted,2)+T(u,154,name,white,15);
+        for(const [u,name] of [[39,"起点"],[628,"终点"]])out+=C(u,149,25,ink,muted,2)+T(u,154,name,white,15);
         out+=T(335,140,"通 道 图",muted,15);
       }else{
         for(const u of [16,360])out+=R(u,10,292,281,"#14333f",edge)+coast(u+24,76,u===360)+L("M"+(u+15)+" 45v214","#395967",3)+
         L("M"+(u+277)+" 45v214","#395967",3);
       }
       for(let i=0;i<2;i++){
-        const col=i?gold:mint,name=i?"西侧":"东侧",status=i?"待核":"可用";
+        const col=i?gold:mint,name=i?"西边":"东边",status=i?"先别走":"能走";
         const row=a?T(334,27+145*i,name+"   /   "+status,col,16):T(162+344*i,34,name+"   /   "+status,col,16);
         out+=row;
         for(let j=1;j<=3;j++){
@@ -134,7 +137,7 @@
           if(chosen){
             const emphasisColor=enabled&&emphasis&&treatment==="1"?col:"#102b38", dark=emphasisColor===col;
             label=R(u-70,v-31,140,62,emphasisColor,col,8)+
-              T(u+18,v+6,name+" · "+status,dark?ink:col,16,700)+icon(symbols?.[i],u-45,v,dark?white:col);
+              T(u+18,v+6,name+status,dark?ink:col,16,700)+icon(symbols?.[i],u-45,v,dark?white:col);
             if(enabled&&n>=2&&held!=="_"){
               if(held==="t")label+=L("M"+(u-75)+" "+(v-34)+"h150",col,5);
               if(held==="b")label+=L("M"+(u-75)+" "+(v+34)+"h150",col,5);
@@ -144,27 +147,30 @@
           if(n===0)out+=place("slot"+i+j,name+" 第"+j+"个位置",u-72,v-32,144,64,label);
           else if(chosen){
             const tapId=n===1?"ink"+i:"highlight"+i;
-            if(n===1||n===2)out+=place(tapId,name+"站牌",u-72,v-33,144,66,label);
+            if(n===1||n===2)out+=place(tapId,name+"路牌",u-72,v-33,144,66,label);
             else out+=label;
           }else if(!a)out+=L("M"+(u-96)+" "+v+"h192","#2c4e5b",1,"7 7");
         }
       }
-      title=["放置两块站牌","绘制状态图例",x?"突出东侧通行":"突出西侧待核","交接图终稿"][n];
-      detail=["给东、西两侧各落一块站牌。点空框可以换位置，试着安排阅读顺序。",
-        "先选图章，再盖到相应站牌上。每种状态都有两款造型，可以换着试。",
-        "选择一款装饰线和底色，再印到"+(x?"东侧":"西侧")+"站牌上。可以更换样式再看效果。",
-        (a?"双路指引图":"双栏告示板")+"已发布。图上标出了东侧可用、西侧待核，并突出"+(x?"当前方向。":"待核提醒。")][n];
-      subtitle=["先排版面","图章盒","远距辨认","交接板留图"][n];
-      if(n===1)tools=tool([["p","✓  可用"],["c","➜  可用"],["h","Ⅱ  待核"],["q","!   待核"]]);
-      if(n===2)tools=tool([["t","上划线"],["b","下划线"],["s","双侧线"],["1","亮底"],["2","暗底"]]);
+      const focusSide=x?"东边":"西边";
+      title=["放好两块路牌","标出哪边可以走","让"+focusSide+"的路牌更显眼","通道指示图画好了"][n];
+      detail=[
+        op===1?(a?"上面是东边的路，下面是西边的路。":"左栏写东边，右栏写西边。")+"两边各点一个「＋」放路牌。点空框能换位置。":"系统在"+(a?"上下两条路上":"左右两栏里")+"各放一块路牌。",
+        op===1?"先选一个「能走」标记，再点东边的路牌。然后选一个「先别走」标记，点西边的路牌。":"系统给东边加「能走」标记，给西边加「先别走」标记。每种标记都有两种样式。",
+        op===1?"选一种边线和一种底色，再点"+focusSide+"的路牌。换了样式，要再点一次路牌。":
+          "系统选好边线和底色，突出"+focusSide+"的路牌。",
+        "东边可以走，西边还要等确认。图上"+focusSide+"的路牌更醒目。"][n];
+      subtitle=["选位置","加标记","选边线和底色","给下一班看"][n];
+      if(n===1)tools=tool([["p","✓  能走"],["c","➜  能走"],["h","Ⅱ  先别走"],["q","!   先别走"]]);
+      if(n===2)tools=tool([["t","上边线"],["b","下边线"],["s","两侧线"],["1","亮底"],["2","暗底"]]);
       const ready=!s.v.includes("_");
-      note=ready&&(n!==2||s.applied)?"已完成排版，可以继续改稿":n===0?"在两侧分别放一块站牌":n===1?"把选中的图章印在相应站牌上":"选装饰线和底色，再点要强调的站牌";
+      note=ready&&(n!==2||s.applied)?"这一步已完成，还可以调整":n===0?"东边和西边各放一块路牌":n===1?"选好标记，再点对应的路牌":ready?"再点一下"+focusSide+"的路牌":"选一种边线和一种底色";
       code=s.v;
     }
 
     if(id==="K31"){
-      const name=["","甲 · 核对","甲 · 登记","乙 · 核对","乙 · 登记"];
-      const idstr=["","甲 07-N","甲 07-R","乙 07-N","乙 07-R"];
+      const name=["","甲 · 核对单","甲 · 登记单","乙 · 核对单","乙 · 登记单"];
+      const idstr=["","今天 07","今天 07","今天 07","今天 07"];
       const marks=name.map((_,i)=>i<3?mint:gold);
       const doc=(u,v,b,t,hue,stamped=false)=>{
         let fc=stamped?"#524544":"#e6e8d8",tc=stamped?white:ink;
@@ -173,19 +179,19 @@
         T(73,52,t,tc,17)+ (stamped?L("M5 60L129 6",rose,3):""));
       };
       if(n===0){
-        out+=T(24,31,"交班夹  /  按到达时间排列",muted,16,600,"start");
-        out+=T(640,31,"今日批次   07",gold,16,600,"end");
-        const pending=[["甲 07-N","甲 · 核对"],["甲 07-N","甲 · 核对"],["乙 07-R","乙 · 登记"],["乙 07-N","乙 · 核对"],["甲 06-R","甲 · 登记"],["甲 07-R","甲 · 登记"]];
+        out+=T(24,31,"第 1 张最早收到，第 6 张最晚",muted,16,600,"start");
+        out+=T(640,31,"今天用 07，昨天用 06",gold,16,600,"end");
+        const pending=[["今天 07","甲 · 核对单"],["今天 07","甲 · 核对单"],["今天 07","乙 · 登记单"],["今天 07","乙 · 核对单"],["昨天 06","甲 · 登记单"],["今天 07","甲 · 登记单"]];
         for(const [j,[b,t]] of pending.entries()){
           const u=39+j%3*225,v=47+Math.floor(j/3)*119;
           const retired=s.v.includes(j+1);
-          const tag=doc(u,v,b,t,t[0]==="甲"?mint:gold,retired)+T(u+65,v+89,retired?"已移出":"到件 0"+(j+1),retired?rose:muted,15);
+          const tag=doc(u,v,b,t,t[0]==="甲"?mint:gold,retired)+T(u+65,v+89,retired?"已移出":"第 "+(j+1)+" 张",retired?rose:muted,15);
           out+=place("file"+(j+1),"移出第"+(j+1)+"张",u-9,v-6,152,103,tag);
         }
       }else{
         const order=n===1?s.v:mid;
         const filled=order.replaceAll('_','');
-        out+=T(28,28,a?"逐路处理":"分批处理",muted,16,600,"start");
+        out+=T(28,28,a?"同一路的单子放一起":"同一类单子放一起",muted,16,600,"start");
         out+=T(640,28,"核对 → 登记",gold,16,600,"end");
         out+=R(19,48,310,113,"#0f2c39",edge)+R(338,48,310,113,"#0f2c39",edge);
         for(let i=0;i<4;i++){
@@ -193,36 +199,38 @@
           const slot=Number(order[i])||0;
           let item=slot?doc(u,v,idstr[slot],name[slot],marks[slot]):R(u,v,134,64,"#1c404c",edge)+T(u+67,v+41,(i+1)+"",muted,20);
           const stamped=n>=2&&slot%2===(x?0:1)&&art.includes(slot>2?"b":"a");
-          if(stamped)item+=group(u+107,v+73,R(-27,-13,55,24,marks[slot],ink,5)+T(0,5,x?"签收":"留底",ink,15));
+          if(stamped)item+=group(u+107,v+73,R(-27,-13,55,24,marks[slot],ink,5)+T(0,5,x?"确认条":"电压单",ink,15));
           out+=slot&&(n===1||n===2)?place((n===1?"job":"stamp")+slot,"第"+(i+1)+"位 "+name[slot],u-4,v-5,142,91,item):item;
         }
-        for(const i of [0,1])out+=T(174+319*i,154,a?"线路 "+(i+1):(i===0?"核对批":"登记批"),muted,15);
+        for(const i of [0,1])out+=T(174+319*i,154,a?(i===0?"先查一条线":"再查另一条线"):(i===0?"先核对":"再登记"),muted,15);
         if(n===1){
-          out+=T(27,193,"待编排的复核条",white,15,500,"start");
+          out+=T(27,193,"还没排好的单子",white,15,500,"start");
           for(const [k,i] of [4,1,2,3].entries()){
             const u=34+k*159;
-            out+=filled.includes(i)?R(u,209,134,64,"#112d39",edge)+T(u+67,248,"已编入",muted,16):
+            out+=filled.includes(i)?R(u,209,134,64,"#112d39",edge)+T(u+67,248,"已放到上方",muted,16):
               place("job"+i,name[i],u-4,207,142,72,doc(u,209,idstr[i],name[i],marks[i]));
           }
         }else{
           for(const [j,z] of ["a","b"].entries()){
             const col=j?gold:mint,u=37+j*318;
             const stamp=R(u,197,269,69,s.tool===z?col:ink,col,7)+
-             T(u+135,227,(j?"乙":"甲")+"路"+(x?"登记签":"核对原单"),s.tool===z?ink:col,18)+
-             T(u+135,251,art.includes(z)?"✓ 已附在核查单上":x?"归档到登记项":"归档到核对项",s.tool===z?ink:muted,15);
-            out+=add(z,(j?"乙":"甲")+"路凭据",u,197,269,69,stamp,2);
+             T(u+135,227,(j?"乙":"甲")+"路"+(x?"确认条":"电压单"),s.tool===z?ink:col,18)+
+             T(u+135,251,art.includes(z)?"✓ 已附上":x?"贴到登记单上":"附在核对单上",s.tool===z?ink:muted,15);
+            out+=add(z,(j?"乙":"甲")+"路"+(x?"确认条":"电压单"),u,197,269,69,stamp,2);
           }
         }
       }
-      title=["清理旧夹子",a?"按线路编排":"按工序编排",x?"贴好确认签":"夹入原单","核查单已归档"][n];
-      detail=["只留批次 07。编号相同的保留先到那张。点选要移出的两张，点回即可撤销。",
-       (a?"先办完一路再办另一路，甲乙任一可先。":"先完成两次核对，再做两次登记，甲乙先后不限。")+"从下栏依次取条目，点上栏可取回。",
-       "在下方取一张"+(x?"登记签，贴到同一路的登记项。":"原单，夹入同一路的核对项。")+"点已贴的条目可撤回。",
-       "按"+(a?"线路":"工序")+"归档，两路的"+(x?"登记项已有签收凭据。":"核对项都附有原单。")][n];
-      subtitle=["旧工单清理","次序与归组","接班人凭据","灯组交班夹"][n];
+      title=["找出两张多余的单子",a?"按线路给单子排序":"先放核对单，再放登记单",x?"贴上确认条":"附上电压单","检查单整理好了"][n];
+      detail=[
+        op===1?"只留今天的单子。两张完全相同时，留先收到的。点两张要移走的单子，再点能撤销。":"系统只留今天的单子。两张完全相同时，保留先收到的。",
+        (op===1?"按顺序点下方四张单子。":"系统把四张单子排好。")+(a?"同一路先核对再登记，办完再换另一路。":"先核对两路，再登记两路。")+"甲、乙谁先都行。"+(op===1?"点上方可取回。":""),
+        op===1?"先点下方的"+(x?"确认条，再点上方同一路的登记单。":"电压单，再点上方同一路的核对单。")+"甲、乙各做一次。再点单子可撤销。":
+          "系统把甲、乙两路的"+(x?"确认条分别贴到对应的登记单上。":"电压单分别附在对应的核对单上。"),
+        (a?"甲、乙两路分开排。":"先核对两路，再登记两路。")+(x?"两张登记单都贴了确认条。":"两张核对单都附了电压单。")][n];
+      subtitle=["看日期和单名","排好顺序","留下记录","供电检查记录"][n];
       code=s.v;
-      note=c.valid.includes(code)?"记录齐备，可再检查":n===0?(s.v.length===2?"核对批次与到件顺序":"移出过期和重复的条目"):
-        n===1?(s.v.length===4?(a?"同一路先核对再登记":"核对要排在登记之前"):"按计划编排四项任务"):"给甲乙两路各附一份凭据";
+      note=c.valid.includes(code)?"这一步已完成，还可以调整":n===0?(s.v.length===2?"再看一次日期和收到的先后顺序":"选出一张旧单和一张重复的单子"):
+        n===1?(s.v.length===4?(a?"同一路的核对单、登记单要前后挨着":"两张核对单都要放在登记单前面"):"按顺序点下方单子"):"甲、乙两路各附一份记录";
     }
 
     if(id==="K14"){
@@ -234,33 +242,33 @@
           C(x+4,28,2,"#dce1c7")+C(x+4,71,2,"#dce1c7"))+
        R(29,29,65,41,"#152f3a",col,4)+T(61,46,boxLabel(k),white,16)+T(61,64,deck||tag,col,15));
       if(n===0){
-        out+=T(29,24,"盘点  /  六箱入库",muted,16,600,"start")+T(640,24,"○ 可送      △ 待检",gold,16,600,"end");
+        out+=T(29,24,"刚到的六箱物资",muted,16,600,"start")+T(640,24,"○ 可送      △没查完",gold,16,600,"end");
         for(let j=0;j<6;j++){
           const u=48+j%3*215,v=35+Math.floor(j/3)*130,k=j+1;
           const ok=stock.includes(k), isolated=s.v.includes(k);
           const body=R(u-11,v+3,163,90,isolated?"#624637":"#132e3b",isolated?rose:edge)+
-           crate(u,v,k,ok?mint:gold,ok?"○ 可送":"△ 待检")+T(u+69,v+115,isolated?"隔离架":"出库架",isolated?rose:muted,16);
+           crate(u,v,k,ok?mint:gold,ok?"○ 可送":"△没查完")+T(u+69,v+115,isolated?"已放到一边":"还在货架上",isolated?rose:muted,16);
           out+=place("hold"+k,"货箱 "+boxLabel(k),u-9,v+2,162,118,body);
         }
       }else if(n===1){
         const goal=a?3:2;
-        out+=T(27,26,"四箱可送    /    两箱已隔离",muted,16,600,"start");
-        out+=T(642,26,"分批备货",gold,16,600,"end");
+        out+=T(27,26,"四箱可送，两箱没查完",muted,16,600,"start");
+        out+=T(642,26,"按组分箱",gold,16,600,"end");
         for(const [i,k] of stock.entries()){
           const u=21+i*162;
           const assigned=+s.v[i]||0;
           const tone=assigned===1?mint:assigned===2?gold:muted;
-          const body=crate(u,47,k,tone,"",assigned===1?"甲台":assigned===2?"乙台":"未配")+
-            T(u+65,158,assigned?"↓ "+(assigned===1?"甲":"乙")+"台":"待分配",tone,16);
+          const body=crate(u,47,k,tone,"",assigned===1?"甲组":assigned===2?"乙组":"未分")+
+            T(u+65,158,assigned?"↓ "+(assigned===1?"甲":"乙")+"组":"还没分",tone,16);
           out+=place("sort"+i,"指定 "+boxLabel(k)+" 去向",u-4,48,148,122,body);
         }
         for(const [j,z] of ["1","2"].entries()){
           const inked=s.tool===z;
           const col=j?gold:mint,u=27+j*318,count=[...s.v].filter(v=>v===z).length;
           const target=j?4-goal:goal;
-          const body=R(u,194,295,82,inked?col:ink,col)+T(u+148,222,(j?"乙":"甲")+"台     "+count+" / "+target,inked?ink:col,18)+
-            T(u+148,254,stock.filter((k,i)=>s.v[i]===z).map(boxLabel).join("   ")||"空托盘",inked?ink:muted,16);
-          out+=place(z,(j?"乙":"甲")+"台托盘",u,194,295,82,body);
+          const body=R(u,194,295,82,inked?col:ink,col)+T(u+148,222,(j?"乙":"甲")+"组    已分 "+count+" / 应分 "+target+" 箱",inked?ink:col,18)+
+            T(u+148,254,stock.filter((k,i)=>s.v[i]===z).map(boxLabel).join("   ")||"还没有箱子",inked?ink:muted,16);
+          out+=place(z,(j?"乙":"甲")+"组",u,194,295,82,body);
         }
       }else{
         const groups=["1","2"].map(zone=>stock.filter((v,i)=>mid[i]===zone));
@@ -268,35 +276,37 @@
           const u=142+j*125,v=20+zone*107;
           const mark=done?(zone?"乙":"甲"):"";
           let body=group(u,v,R(0,0,103,72,"#b98554","#714929",6)+L("M4 16h95M4 37h95M4 56h95","#754e2e",2)+
-             R(10,10,83,52,"#19323a",col,5)+T(50,31,boxLabel(k),white,17)+T(50,53,done?(x?"✓ "+mark+"章":"✓ "+mark+"联"):x?"待盖章":"待挂联",done?col:muted,15));
+             R(10,10,83,52,"#19323a",col,5)+T(50,31,boxLabel(k),white,17)+T(50,53,done?"✓ "+mark+"组":x?"等盖章":"等清单",done?col:muted,15));
           if(x&&n===2)body=place("tag"+k,"给 "+boxLabel(k)+" 盖章",u-3,v-5,110,82,body);
           return body;
         };
         for(const [j,z] of ["a","b"].entries()){
           const v=8+j*107,col=j?gold:mint;
           const delivered=art.includes(z);
-          out+=R(17,v,634,97,"#133542",edge)+T(76,v+42,(j?"乙台":"甲台"),col,19)+
+          out+=R(17,v,634,97,"#133542",edge)+T(76,v+42,(j?"乙组":"甲组"),col,19)+
              T(76,v+68,groups[j].length+" 箱",white,15);
           out+=each(groups[j],(k,i)=>rack(j,k,i,delivered||s.tags.includes(k),col));
-          const slot=R(536,v+11,98,74,delivered?col:ink,col)+T(585,v+42,delivered?"已登记":x?"待签出":"挂单处",delivered?ink:col,16)+
+          const slot=R(536,v+11,98,74,delivered?col:ink,col)+T(585,v+42,delivered?"已登记":x?"等盖章":"放清单",delivered?ink:col,16)+
            T(585,v+66,delivered?"✓":x?"○":"＋",delivered?ink:muted,18);
-          out+=!x?add("slip"+z,"挂单到"+(j?"乙":"甲")+"台",536,v+11,98,74,slot,2):slot;
+          out+=!x?add("slip"+z,"放清单到"+(j?"乙":"甲")+"组",536,v+11,98,74,slot,2):slot;
         }
         for(const [j,z] of ["a","b"].entries()){
           const col=j?gold:mint,u=17+j*324;
-          const label=x?(j?"乙":"甲")+"台去向章":groups[j].map(boxLabel).join("  ")+"  ·  交接联";
+          const label=x?(j?"乙":"甲")+"组的章":groups[j].map(boxLabel).join("  ")+"  ·  清单";
           const mark=R(u,234,309,53,s.tool===z?col:ink,col,6)+T(u+154,267,(art.includes(z)?"✓  ":"")+label,s.tool===z?ink:col,17);
           out+=add(z,label,u,234,309,53,mark,2);
         }
       }
-      title=["盘点最新货架","给工位备货",x?"逐箱签发":"整批交接","出库联存根"][n];
-      detail=["清点箱签，只有圆圈箱能送走。点选需要暂时移去隔离架的箱子，再点可撤回。",
-        "点下方托盘，再点要交给它的箱子。甲台需要"+(a?"三箱，乙台一箱。":"两箱，乙台两箱。")+"换托盘后可以重新分配。",
-        x?"选下方工位章，给对应的箱子逐一盖章。点已盖章的箱签能撤销。":"按箱号核对两张交接联，点一张联单再点对应托盘的挂单处。再点可取下。",
-        "已隔离两箱，另四箱已交付。"+(x?"每箱都盖有工位章。":"每台各有一张带箱号的交接联。")][n];
-      subtitle=["入库复核","分配货箱","交接复核","拨货记录"][n];
-      note=c.valid.includes(s.v)?"账物一致，可交接":n===0?"隔离所有待检箱，保留可送箱":
-        n===1?"核对两个托盘的目标数":x?"请给每箱盖上对应工位章":"请按箱号把两张交接联挂到托盘";
+      title=["找出暂时不能送的箱子","给两组分箱子",x?"在每箱上盖章":"给两组放好清单","四箱物资已送出"][n];
+      detail=[
+        op===1?"点出所有标着「△没查完」的箱子，把它们放到一边。「○ 可送」的留下。点错了再点一次。":"系统把标着「△没查完」的箱子放到一边，留下「○ 可送」的箱子。",
+        (op===1?"先点下方组名，再点上方要给这组的箱子。换组后再分剩下的。":"系统把四箱物资分给两组。")+(a?"甲组三箱，乙组一箱。":"甲组和乙组各两箱。"),
+        x?(op===1?"先点下方的章，再点同一组的每个箱子。换个章，再给另一组盖章。点已盖章的箱子可撤销。":"系统用甲组的章给甲组每箱盖章，再用乙组的章给乙组每箱盖章。"):
+          (op===1?"看清箱号，点下方清单，再点对应组右边的「放清单」。两组各放一张，再点可取下。":"系统对照箱号，把两张清单分别放到甲组和乙组。"),
+        "两箱还在等检查，另四箱已送出。"+(x?"每箱都有收货组的章。":"每组都有一张写着箱号的清单。")][n];
+      subtitle=["检查箱子","分配物资","记下每箱的去向","送货记录"][n];
+      note=c.valid.includes(s.v)?"这一步已完成，还可以调整":n===0?"把没查完的箱子放到一边":
+        n===1?"看下方数字，检查每组的箱数是否分对了":x?"每个箱子都要盖对应组的章":"按箱号给两组各放一张清单";
       code=s.v;
     }
     if(s.hint){code="";note=s.hint}
@@ -305,7 +315,7 @@
     const svg='<svg class="c-board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 668 300" aria-label="'+title+'">'+out+'</svg>';
     const info='<div class="c-instructions"><div class="c-brow">'+subtitle+'</div><strong>'+title+'</strong><div class="c-explain">'+detail+'</div>'+tools+
       (n===3?"":'<div class="c-edit">'+(op===1?'<button type="button" data-craft="clear">↺  重做本步</button>':'<span>系统演示</span>')+
-       '<span class="c-status">'+(op===1?(full?"已就绪":"可编辑"):full?"已呈现":"观察操作")+'</span></div>')+'</div>';
+       '<span class="c-status">'+(op===1?(full?"可以确认":"可以调整"):full?"演示结束":"请观看")+'</span></div>')+'</div>';
     return {draw:'<div class="c-mat">'+svg+'</div>'+info,code:full?code:"",note};
   }
 
@@ -340,14 +350,14 @@ function path(c,code){
     const {id,n,change,answers}=c;
     const x=change==="X", last=key.slice(-1);
     const put=(i,z)=>{const row=[...s.v];row[i]=z;s.v=row.join('')};
-    const toggle=(z,max)=>{if(s.v.includes(z))s.v=s.v.replace(z,"");else if(s.v.length<max)s.v+=z;else s.hint="先点回一张，再换另一张"};
+    const toggle=(z,max)=>{if(s.v.includes(z))s.v=s.v.replace(z,"");else if(s.v.length<max)s.v+=z;else s.hint=id==="K14"?"点已选的箱子，取消后再换一个":"点已选的单子，取消后再换一张"};
     s.hint="";
     if(key==='clear'){Object.assign(s,start(c));return}
     if(id==="K08"){
       if(n===0)put(+key[4],last);
       else if(n===1){
         if(key==="run"){
-          if(s.v.includes("_"))s.hint="先选弯管和颜色";
+          if(s.v.includes("_"))s.hint="先选一种线条和一种颜色";
           else s.run=true;
         }else{
           s.run=false;
@@ -362,14 +372,14 @@ function path(c,code){
       if(n===0)put(+key[4],last);
       else if(n===1){
         if(key.startsWith("ink")){
-          if(!s.tool)s.hint="请先从图章盒取一枚章";
-          else if(("pc".includes(s.tool))!==(last==="0"))s.hint="按图上通道状态换一枚章";
+          if(!s.tool)s.hint="先选一个标记，再点路牌";
+          else if(("pc".includes(s.tool))!==(last==="0"))s.hint="东边选「能走」，西边选「先别走」";
           else put(+last,s.tool);
         }else s.tool=key;
       }else{
         if(key.startsWith("highlight")){
-          if(x!==(last==="0"))s.hint="请点选这次要突出的站牌";
-          else if(s.v.includes("_"))s.hint="先挑选装饰线和明暗底色";
+          if(x!==(last==="0"))s.hint=x?"这次要突出东边，请点东边的路牌":"这次要突出西边，请点西边的路牌";
+          else if(s.v.includes("_"))s.hint="要各选一种边线和底色";
           else s.applied=true;
         }else{put("tbs".includes(key)?0:1,key);s.tool=key;s.applied=false}
       }
@@ -378,26 +388,26 @@ function path(c,code){
       else if(n===1)toggle(last,4);
       else if(key.startsWith("stamp")){
         const zone=+last<3?"a":"b";
-        if((+last%2===0)!==x)s.hint=x?"签收贴在登记项上":"原单应夹在核对项上";
-        else if(!s.v.includes(zone)&&s.tool!==zone)s.hint="请取对应线路的凭据";
+        if((+last%2===0)!==x)s.hint=x?"确认条要贴在登记单上":"电压单要附在核对单上";
+        else if(!s.v.includes(zone)&&s.tool!==zone)s.hint="先点下方"+(zone==="a"?"甲路":"乙路")+(x?"的确认条":"的电压单");
         else{toggle(zone,2);s.tool=""}
       }else s.tool=key;
     }else if(id==="K14"){
       if(n===0)toggle(last,2);
       else if(n===1){
         if(key.startsWith("sort")){
-          if(!s.tool)s.hint="先选一个工位托盘";
+          if(!s.tool)s.hint="先点下方的甲组或乙组";
           else put(+last,s.v[+last]===s.tool?"_":s.tool);
         }else s.tool=key;
       }else if(key.startsWith("tag")){
         const k=+last,keys=[1,3,4,5], zone=answers[1][keys.indexOf(k)],z=zone==="1"?"a":"b";
         if(s.tags.includes(k))s.tags.splice(s.tags.indexOf(k),1);
-        else if(s.tool!==z){s.hint="请选下方的对应工位章";return}
+        else if(s.tool!==z){s.hint=z==="a"?"请先选甲组的章":"请先选乙组的章";return}
         else s.tags.push(k);
         const complete=keys.every((v,i)=>answers[1][i]!==zone||s.tags.includes(v));
         if(s.v.includes(z)!==complete)toggle(z,2);
       }else if(key.startsWith("slip")){
-        if(!s.v.includes(last)&&s.tool!==last)s.hint="取一张箱号相符的交接联";
+        if(!s.v.includes(last)&&s.tool!==last)s.hint="先选下方箱号相符的清单";
         else{toggle(last,2);s.tool=""}
       }else s.tool=key;
     }
@@ -412,7 +422,7 @@ function path(c,code){
     function paint(done=true){
       const {draw,code,note}=plate(c,state);
       surface.innerHTML=draw;
-      if(done)c.set(code,note);
+      if(done)c.set(code,c.game?note:"演示结束，可以继续。");
     }
     if(c.game){
       const press=e=>{
@@ -450,4 +460,3 @@ function path(c,code){
   }
   window.ArkLab.craft={html,mount};
 })();
-

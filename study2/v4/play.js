@@ -9,17 +9,18 @@ const story=()=>c.tasks[s.eventIndex];
 const course=['供能舱','物资码头','交接塔'];
 const lantern='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17m-6-6 6 6-6 6"/></svg>';
 function homePage(status) {
+  const startLabel=fieldMode?'开始':studentEntry?'开始演练':'开始完整演练';
   return `<div class="opening">
     <div class="poster" aria-hidden="true">${arkScene(0,'cover').replace('<svg ','<svg preserveAspectRatio="xMidYMid slice" ')}</div>
     <div class="titles">
-      <div class="overline">TIDAL ARK　 /　潮港日志　04</div>
+      <div class="overline">TIDAL ARK　 /　潮港日志</div>
       <h1>潮汐方舟</h1>
-      <p>退潮前，方舟要离开这座海港。<br>修复供能，接续补给，完成最后一次交接。</p>
-      ${status.available?'<button class="launch" onclick="startSession()">'+(fieldMode?'开始':'开始完整演练')+' '+lantern+'</button>':'<p class="block-note">'+esc(status.reason)+'</p>'+btn("刷新状态","location.reload()","launch")}
+      <p>今天傍晚，方舟要离开这座海港。<br>修好主灯，装上补给，告诉接班的人该怎么走。${c.delivery==='PAPER'?'<br>请先阅读并签署现场纸质同意书。':''}</p>
+      ${status.available?'<button class="launch" onclick="startSession()">'+startLabel+' '+lantern+'</button>':'<p class="block-note">'+esc(status.reason)+'</p>'+btn("刷新状态","location.reload()","launch")}
     </div>
     <div class="routeLine">${course.map((p,i)=>'<span><i>0'+(i+1)+'</i>'+p+'</span>').join('<em></em>')}</div>
     </div>
-    ${fieldMode ? "" : `<div class="shortcuts">
+    ${fieldMode || studentEntry ? "" : `<div class="shortcuts">
       <div><b>仅预览任务</b><p>跳过问卷和分组，不计时，不保存记录。</p></div>
       <div>${btn('预览情境组',"preview('SCENARIO')","quick")}${btn('预览游戏组',"preview('GAME')","quick")}</div>
     </div>`}`;
@@ -32,7 +33,7 @@ function preview(arm,index=0,voyage=[]) {
   render();
 }
 function previewTools(){
-  return '<small>任务预览 · 不保存</small><div class="peek">'+
+  return '<small>任务预览 v4.2 · 不保存</small><div class="peek">'+
     '<select id="previewCourse" aria-label="跳到任务" onchange="preview(s.arm,Number(this.value))">'+course.map((v,i)=>'<option value="'+i+'" '+(s.eventIndex===i?'selected':'')+'>0'+(i+1)+' · '+v+'</option>').join('')+'</select>'+
     btn('重看本段','preview(s.arm,s.eventIndex,s.voyage)')+
     btn(s.arm==='GAME'?'切到情境组':'切到游戏组',"preview(s.arm==='GAME'?'SCENARIO':'GAME',s.eventIndex,s.voyage)")+
@@ -70,12 +71,12 @@ function training(g){
   const tasks=[
     ['熟悉一下操作',g?'沿甲板左右移动，到发光标记附近查看。可以点地面行走，也可以按住 ← → 或 A D。':'点场景中发光的标记，查看相应地点。各处都可以反复查看。'],
     ['找到练习台',g?'点地面或用方向键走到右侧练习台附近，再按 E 或点标记。':'点右侧练习台的标记，打开详情。'],
-    ['先返回看看','这是一个放置杯子的练习。查看不消耗行动点。现在先试一次返回。'],
-    ['选定练习任务','这次请确认放置杯子。航程中，每段有 1 个行动点，确认后不能更换。'],
+    ['先返回看看','这是一个放置杯子的练习。查看不会选定活动。现在先试一次返回。'],
+    ['选定练习任务','这次请确认放置杯子。航程中，每段只选一件事，确认后就不能换了。'],
     ['把杯子放入托盘',g?'先点杯子，再点托盘。这次由你亲手操作。':'看系统将杯子放入托盘，然后继续。']
   ];
   const cup='<svg aria-hidden="true" width="84" height="78" viewBox="0 0 90 76"><path fill="none" stroke="#e3ab68" stroke-width="7" d="M64 17Q96 10 80 39Q77 45 63 44"/><path fill="#f3e4b9" d="M8 12H70L65 55Q63 65 54 65H22Q13 65 12 53Z"/><path fill="#47a79c" d="M10 30H68L66 45H11Z"/><ellipse fill="#975f3e" cx="39" cy="12" rx="31" ry="6" stroke="#fff3c9" stroke-width="4"/></svg>';
-  let scene=step===0?'<div class="lesson-intro"><div>'+arkHero()+'</div><div><b>先在练习台试一次</b><p>练习不计时。每段最多 '+c.times.task/60+' 分钟。可反复查看、比较四种做法，每段只选一项。确定方案后，根据现场反馈决定如何调整。可提前结束某段或退出。</p>'+btn("开始练习","practice()","launch")+'</div></div>':
+  let scene=step===0?'<div class="lesson-intro"><div>'+arkHero()+'</div><div><b>先在练习台试一次</b><p>练习不计时。每段最多 '+c.times.task/60+' 分钟。每段有四件事可以做。先看看，再选一件。遇到新问题时，你可以决定接下来怎么做。可提前结束某段或退出。</p>'+btn("开始练习","practice()","launch")+'</div></div>':
     step===1?`<div class="deck training-deck" id="map"><div id="track" class="track"><div class="art">${arkScene(0,'training')}</div><button class="poi" id="bench" style="left:62.5%" onclick="event.stopPropagation();visit(2)"><span>练习台</span><i></i></button>${g?robot():''}</div></div>`:
     step===4?`<div class="traydesk"><div class="cuparea">${g?'<button id="cup" aria-label="拿起杯子" onclick="liftCup()">'+cup+'</button>':'<span id="cup">'+cup+'</span>'}<button id="tray" ${g?'onclick="putCup()"':'disabled'}>托盘</button></div><span id="cupHint" role="status">${g?'先拿起杯子':'系统演示中…'}</span></div>`:
     '<div class="lesson-intro"><div>'+cup+'</div><div><b>练习台 · 放置杯子</b><p>把桌上的杯子移到托盘上。</p>'+btn(step===2?'返回场景':'确认活动','practice()','launch')+'</div></div>';
@@ -106,7 +107,7 @@ function play(){
   const g=s.arm==='GAME';
   if(s.stage==='tutorial')return training(g);
   const t=story(),idx=s.eventIndex,chosen=s.chosen,done=s.step===3,o=t.options.find(a=>a.activity_id===(chosen||s.open));
-  let intro='<div class="mission-head"><div class="mission-title"><div class="overline">0'+(idx+1)+' / 03　'+t.place+'　'+t.time+'</div><h1>'+t.title+'</h1></div><div class="sceneText">'+(s.previousStatus==='到时'?'<strong>上一段时间已到。</strong>':'')+t.shared_goal+'</div><div class="energy" aria-label="剩余行动点"><i class="'+(s.budget?'charged':'spent')+'"></i>行动点 <b>'+s.budget+'</b> / 1</div></div>';
+  let intro='<div class="mission-head"><div class="mission-title"><div class="overline">0'+(idx+1)+' / 03　'+t.place+'　'+t.time+'</div><h1>'+t.title+'</h1></div><div class="sceneText">'+(s.previousStatus==='到时'?'<strong>上一段时间已到。</strong>':'')+t.shared_goal+'</div><div class="energy" data-budget="'+s.budget+'">'+(s.budget?'本段只选 <b>'+s.budget+'</b> 项活动':done?'本段已完成':'已选定活动')+'</div></div>';
   const help=g?'点地面或按 ← → 移动，靠近按 E 或点标记。':'点发光标记查看，确认活动后再选方案。';
   let body;
   if(chosen){
@@ -123,8 +124,9 @@ function play(){
       ${overlay}
     </div>`;
   }
-  const strip=chosen?(done?'':(g?'按工作台的提示操作。':'请观察工作台上的变化。')):o?'查看详情不消耗行动点。':help;
-  const path=!chosen&&!o?`<div class="exploreCount" role="status">已查看 ${s.visited.length} / 4 <span>· 可免费比较</span></div>`:'';
+  const deciding=chosen&&(!s.plan||(s.step===2&&!s.change));
+  const strip=chosen?(deciding?'两种做法都能继续，选你想试的那一种。':g?'做完这一步，再点右边的按钮确认。':'看完演示，再点右边的按钮继续。'):o?'可以返回，看完再选。':help;
+  const path=!chosen&&!o?`<div class="exploreCount" role="status">已查看 ${s.visited.length} / 4 <span>· 可反复查看</span></div>`:'';
   return intro+(chosen?"":logStrip(t))+body+(done?'':'<div class="ship-controls"><div id="helm">'+strip+'</div>'+path+btn('提前结束本段','quitLeg()','minor')+'</div>');
 }
 // The horizontal camera crops only the GAME deck. World and object coordinates
@@ -245,31 +247,31 @@ function detailView(o,t){
   const lab=c.labs[o.activity_id],j=t.options.indexOf(o);
   return '<div class="focus-layer"><div class="detail" role="group" aria-label="活动详情">'+
    '<div class="scope">'+closeup(s.eventIndex,j)+'</div><div class="details-text">'+
-   '<div class="overline">'+esc(o.station)+'　/　现场线索</div><h2>'+esc(o.title)+'</h2>'+
+   '<div class="overline">'+esc(o.station)+'　/　这里出了什么问题</div><h2>'+esc(o.title)+'</h2>'+
    '<p>'+esc(lab.clue)+'</p><p>'+esc(lab.goal)+'</p>'+
-   '<div class="paths">可以试试　'+esc(lab.plans.A.title)+'　或　'+esc(lab.plans.B.title)+'</div>'+
-   '<p class="cost">确认消耗 1 点，本段不能再换活动。选方案和调整不额外消耗。</p>'+
+   '<div class="paths">你可以　'+esc(lab.plans.A.title)+'　或　'+esc(lab.plans.B.title)+'</div>'+
+   '<p class="cost">每段只能选一件事。确认后不能换活动，接下来再选怎么做。</p>'+
    '<div class="commit">'+btn('返回比较',"act('back')","quick")+btn('看看材料','inspectBench()','quick')+btn('确认活动',"act('confirm',{id:s.open})","launch")+'</div></div></div></div>';
 }
 function logStrip(t){
   const v=s.voyage||[];
   const now=v.find(a=>c.tasks[s.eventIndex-1]?.options.some(o=>o.activity_id===a.activity_id));
   const cue=now?c.labs[now.activity_id].routes[now.plan+now.change].result:[
-    "船长来电　“先稳住这里，码头的人还在等我们。”",
-    "码头来电　“人手有变，需要重新安排交付。”",
-    "驾驶台来电　“出港前，把两份消息核清楚。”"
+    "船长来电　“灯一直在闪，先把灯修好。”",
+    "码头来电　“今天人手不够，怎么把货送上船？”",
+    "驾驶台来电　“出港前，先查清哪条路能走。”"
   ][s.eventIndex];
   return '<div class="dock-log"><span class="pulse"></span><div>'+(now?'<b>上一段传来　</b>':'')+esc(cue)+'</div>'+
-    (v.length?btn('查看交付 · '+v.length,'openLedger(true)','log-btn'):'')+
-    (s.visited.length>0?btn('对照线索 · '+s.visited.length,'openLedger(false)','log-btn'):'<span class="muted-note">查看后可对照线索</span>')+'</div>';
+    (v.length?btn('查看结果 · '+v.length,'openLedger(true)','log-btn'):'')+
+    (s.visited.length>0?btn('比较做法 · '+s.visited.length,'openLedger(false)','log-btn'):'<span class="muted-note">先查看，再比较</span>')+'</div>';
 }
 function openLedger(past){
   if(s.stage!=='task'||s.chosen||s.paused||app.querySelector('dialog'))return;
   heldDir=0;walkingTo=null;
   const d=document.createElement("dialog");
   d.className="ledger";
-  d.setAttribute('aria-label',past?'已交付的成果':'已查看的线索');
-  d.innerHTML='<div class="bookhead"><div class="overline">航行日志　/　'+(past?'已交付的成果':'已查看的线索')+'</div>'+
+  d.setAttribute('aria-label',past?'之前的结果':'已查看的线索');
+  d.innerHTML='<div class="bookhead"><div class="overline">航行日志　/　'+(past?'之前的结果':'已查看的线索')+'</div>'+
     btn('返回现场','this.closest("dialog").close()','quick')+'</div><div class="bookbody"></div>';
   d.onclose=()=>d.remove();
   app.appendChild(d);

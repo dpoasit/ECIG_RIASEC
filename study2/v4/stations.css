@@ -30,7 +30,7 @@ button.log-btn:hover{color:#fff1ca;border-color:#ffd697}
 .signal-box{align-self:center;max-width:840px}
 .signal-box .overline{font-size:14px;letter-spacing:.07em}
 .signal-box p{font-size:clamp(18px,1.55vw,23px);line-height:1.65;margin:8px 0 15px;color:#fff1d8}
-.dispatch-q{font-size:15px;line-height:1.55;color:#c4dcdf;margin:0 0 10px}
+.dispatch-q{font-weight:600;font-size:clamp(17px,1.45vw,21px);line-height:1.5;color:#a4f2e2;margin:0 0 14px}
 .choices-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .game .option-tile{position:relative;display:flex;flex-direction:column;justify-content:flex-start;gap:7px;margin:0;text-align:left;font-weight:400;padding:15px 18px;line-height:1.55;border-radius:11px;border:1px solid #50727b;background:linear-gradient(130deg,#204653,#153544);color:#dcece9;min-height:116px;font-size:15px}
 .option-tile span:first-child{font-weight:700;font-size:18px;color:#fff6e2;display:flex;align-items:baseline;gap:10px}
