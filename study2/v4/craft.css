@@ -1,0 +1,86 @@
+.lab-craft {
+  --c-rim:#345661;
+  --c-gold:#ffcb81;
+  --c-glow:#76edd2;
+  display:grid;
+  grid-template-columns:minmax(0,1.85fr) minmax(304px,1fr);
+  align-items:stretch;
+  gap:clamp(12px,1.6vw,22px);
+  color:#e5f6f4;
+  font-size:15px;
+  line-height:1.55;
+}
+.lab-craft .c-mat {
+  position:relative;
+  display:flex;
+  align-items:center;
+  background-color:#0c2632;
+  background-image:radial-gradient(circle,#22515b 1px,transparent 1.3px),
+    radial-gradient(ellipse at 50% 0%,#1b4250,transparent 75%);
+  background-size:16px 16px,100% 100%;
+  border:1px solid var(--c-rim);
+  border-radius:13px;
+  box-shadow:0 5px 20px #0003 inset;
+  overflow:hidden;
+}
+.lab-craft[data-lab="K72"] .c-mat {
+  background-image:linear-gradient(0deg,#1a3a46 1px,transparent 1px),linear-gradient(90deg,#1a3a46 1px,transparent 1px);
+  background-size:20px 20px;
+}
+.lab-craft[data-lab="K31"] .c-mat,
+.lab-craft[data-lab="K14"] .c-mat {
+  background-image:linear-gradient(10deg,#102f39,#123643 55%,#0e2937);
+  background-size:100% 100%;
+}
+.lab-craft .c-board {display:block;width:100%;height:auto;max-height:326px;user-select:none;touch-action:manipulation}
+.lab-craft .c-area {fill:transparent;stroke:transparent;stroke-width:2;pointer-events:all}
+.lab-craft .c-pick[role="button"] {cursor:pointer;outline:none}
+.lab-craft .c-pick[role="button"]:hover .c-area,.lab-craft .c-pick[role="button"]:focus-visible .c-area {
+  fill:#fff1;
+  stroke:var(--c-glow);
+}
+.lab-craft .c-pick.c-spot .c-area {fill:#ffca7423;stroke:var(--c-gold);stroke-width:3}
+.lab-craft .c-charge {animation:craft-flow .85s linear infinite}
+@keyframes craft-flow {to {stroke-dashoffset:-42}}
+.lab-craft .c-instructions {display:flex;flex-direction:column;justify-content:center;gap:9px;align-self:center;min-width:0;padding:6px 0}
+.lab-craft .c-brow {font-size:14px;color:var(--c-gold);letter-spacing:.08em;display:flex;align-items:center;gap:10px}
+.lab-craft .c-brow::before {content:"";height:2px;width:17px;background:var(--c-gold)}
+.lab-craft .c-instructions strong {font-size:clamp(18px,1.55vw,22px);color:#e9fbf6;line-height:1.25}
+.lab-craft .c-explain {font-size:15px;color:#c3dde2}
+.lab-craft .c-tools {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lab-craft .c-tools:has([data-craft="t"]) {grid-template-columns:repeat(6,1fr)}
+.lab-craft .c-tools:has([data-craft="t"]) button {grid-column:span 2}
+.lab-craft .c-tools:has([data-craft="t"]) button:nth-child(n+4) {grid-column:span 3}
+.lab-craft .c-tools button,.lab-craft .c-edit button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  color:#e0eef0;border:1px solid #467883;background:#173c48;
+  border-radius:7px;
+  margin:0;padding:5px 8px;min-height:34px;
+  font-size:14px;font-weight:600;line-height:1.35;
+}
+.lab-craft .c-tools button[data-craft="run"] {grid-column:1/-1}
+.lab-craft .c-tools button:disabled {opacity:1;cursor:default}
+.lab-craft .c-tools button:hover:enabled,.lab-craft .c-tools button:focus-visible {background:#245462;color:white;border-color:var(--c-glow)}
+.lab-craft .c-tools button.is-tool {background:#174d4b;color:var(--c-glow);border-color:var(--c-glow)}
+.lab-craft .c-tools button.c-spot {background:#695437;color:#fff2df;border-color:var(--c-gold)}
+.lab-craft .c-tools button[data-craft="j"]::before,.lab-craft .c-tools button[data-craft="m"]::before {content:"";width:12px;height:12px;border-radius:50%;background:var(--c-glow)}
+.lab-craft .c-tools button[data-craft="j"]::before {background:var(--c-gold)}
+.lab-craft .c-edit {display:flex;align-items:center;justify-content:space-between;min-height:32px;color:#accaD5;font-size:14px}
+.lab-craft .c-edit button {border-color:transparent;background:transparent;color:#bad2da;padding:3px 0}
+.lab-craft .c-edit button:hover {color:white}
+.lab-craft .c-status {color:#93d7c6}
+@media(max-width:960px){
+  .lab-craft {grid-template-columns:1fr}
+  .lab-craft .c-board {max-height:295px}
+  .lab-craft .c-instructions {padding:0 3px;gap:5px}
+  .lab-craft .c-tools {grid-template-columns:repeat(4,1fr)}
+  .lab-craft .c-tools button[data-craft="run"] {grid-column:1/-1}
+}
+@media(max-width:640px) {
+  .lab-craft .c-tools {grid-template-columns:1fr 1fr}
+  .lab-craft .c-mat {overflow-x:auto}
+  .lab-craft .c-board {min-width:505px}
+}
+@media(prefers-reduced-motion:reduce){
+  .lab-craft .c-charge {animation:none}
+}

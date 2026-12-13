@@ -1,0 +1,652 @@
+import { randomUUID as uid, randomInt, createHash } from "node:crypto";
+import { readFileSync, realpathSync, lstatSync } from "node:fs";
+import { isAbsolute, relative, join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual as equal } from "node:util";
+export const read = (f) =>
+  readFileSync(new URL(f, import.meta.url), "utf8").replace(/^\uFEFF/, "");
+const demo = JSON.parse(read("config.json"));
+const template = JSON.parse(read("docs.json"));
+export const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+function requireField(ok, key) {
+  if (!ok) throw Error("正式版未启动，请核对：" + key);
+}
+function releaseConfig() {
+  if (process.argv.includes("--fingerprint")) return null;
+  const requested = process.env.S2_RELEASE;
+  if (requested === undefined) return null;
+  requireField(requested && isAbsolute(requested), "项目外核准目录的绝对路径");
+  requireField(process.env.S2_TEST !== "1" && process.env.S2_PREVIEW !== "1" &&
+    (!process.env.S2_PORT || process.env.S2_PORT === "4325"), "仅限独立正式端口 4325，禁止测试或预览");
+  const folder = realpathSync(requested);
+  const project = realpathSync(fileURLToPath(new URL("../../../", import.meta.url)));
+  const rel = relative(project, folder);
+  requireField((isAbsolute(rel) || rel.startsWith(".." + sep)) &&
+    !folder.startsWith("\\\\") && lstatSync(folder).isDirectory(), "项目外的本机受控目录");
+  function load(name, sha) {
+    const file = join(folder, name);
+    requireField(lstatSync(file).isFile(), name);
+    const bytes = readFileSync(file);
+    const hash = digest(bytes);
+    if (name !== "release.json")
+      requireField(typeof sha === "string" && hash === sha.toLowerCase(), name + " SHA-256");
+    try {
+      const json = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, ""));
+      return {json, hash};
+    } catch {
+      // An invalid document must not echo potentially sensitive input.
+      throw Error("请检查 JSON 格式：" + name);
+    }
+  }
+  const {json:r, hash} = load("release.json");
+  requireField(r?.study === "HCII1103" && r.stage === "S2" && r.source === "AUTHORIZED",
+    "研究、阶段与来源");
+  for (const key of ["teamAttestation", "approvalCoversStudy2", "instrumentApproved", "storageApproved"])
+    requireField(r[key] === true, key);
+  const blocked = /SYNTHETIC|演练|试填|虚构答案|未验证|M30-ZH-REVIEW|待审稿/i;
+  const blank = /待核|待定|未定|未填|请填写|待填|待确认|待批准|未批准|未知|未获批|未审批|待审|未设置|未核准|^[_?？\-— ]+$|^(?:TBD|TODO|NULL|UNKNOWN|N\/A|NA|填写)$/i;
+  const safe = x => typeof x === "string" && x.trim() &&
+    !blocked.test(x) && !/[<>]/.test(x);
+  const filled = x => safe(x) && !blank.test(x.trim());
+  for (const key of ["ethicsRef","consent","instrument","protocol","prompt","score","freezeRef","allocationRef"])
+    requireField(filled(r[key]), key);
+  for (const key of ["protocol","instrument","prompt","consent","score"])
+    requireField(!/(?:^|[-_. ])(?:SYN|DEMO|REVIEW)(?:$|[-_. ])/i.test(r[key]), key);
+  requireField(r.scoring === "M30-RIASEC-0-4-HOLD", "核准的 30 题计分及缺失规则");
+  requireField(Number.isSafeInteger(r.cap) && r.cap > 0, "冻结的累计分配上限");
+  for (const key of ["stop","snapshot"])
+    requireField(r[key] === null || (typeof r[key] === "string" &&
+      /T.+(?:Z|[+-]\d\d:\d\d)$/.test(r[key]) && Number.isFinite(Date.parse(r[key]))), key);
+  requireField(typeof r.build === "string" && /^[a-f0-9]{64}$/i.test(r.build), "程序指纹");
+  const {json:config} = load("config.json",r.configSha256);
+  requireField(config?.source_status === r.source && config.stage === "S2" &&
+    config.study_id === r.study && config.candidate_only === false &&
+    config.formal_mode_enabled === true && filled(config.config_version) &&
+    !/(?:^|[-_. ])(?:SYN|DEMO|REVIEW)(?:$|[-_. ])/i.test(config.config_version) &&
+    !blocked.test(JSON.stringify(config)) && !config.timing_demo_only_seconds &&
+    !config.allocation?.synthetic_cap, "正式任务配置与版本");
+  requireField(equal(config.tasks, demo.tasks) && equal(config.timing_seconds, demo.timing_demo_only_seconds),
+    "已核程序对应的三个事件、活动版本和时限");
+  requireField(config.interest_measure?.instrument_version === r.instrument &&
+    equal(config.interest_measure?.fixed_dimension_order, demo.interest_measure.fixed_dimension_order),
+    "正式量表版本与固定题序");
+  const {json:docs} = load("docs.json",r.docsSha256);
+  const {json:materials} = load("materials.json",r.materialsSha256);
+  requireField(Array.isArray(materials) && materials.length === 21 &&
+    materials.every(x => filled(x) && !/[\[【](?:填写|渠道|截止日期或事件|截止日|获准渠道|核准办法|获批渠道与截止规则)[\]】]/.test(x)),
+    "21 项正式说明材料");
+  requireField(docs && equal(Object.keys(docs).sort(),Object.keys(template).sort()),"正式材料字段");
+  for (const key of Object.keys(template)) {
+    requireField(Array.isArray(docs[key]) && docs[key].length === template[key].length &&
+      docs[key].every(safe), "docs.json " + key + " 题数及文案");
+  }
+  for (const [key,count] of [["01",14],["08",5]]) {
+    const n = (docs[key].join("").match(/\[[^\]]+\]/g) || []).length;
+    requireField(n === 0 || n === count, key + " 的材料替换位置");
+    let i = key === "01" ? 0 : 14;
+    for(const line of docs[key])
+      requireField(filled(line.replace(/\[[^\]]+\]/g,()=>materials[i++])), key + " 未填项");
+  }
+  requireField(["items","choices"].every(key => docs[key].every(filled) &&
+    new Set(docs[key].map(x=>x.trim())).size === docs[key].length), "30 个题项和 5 个选项");
+  requireField(docs["06"][1].includes("____") && docs["06"][1].includes("[按本人的真实事实卡显示]") &&
+    equal(docs["06"].slice(4,9),template["06"].slice(4,9)), "逐卡判断文案与导出映射");
+  const rules = Object.fromEntries(["protocol","consent","prompt","score","cap","stop","snapshot"]
+    .map(key => [key,r[key]]));
+  return { folder, config, rules, docs, materials, hash, program:r.build.toLowerCase() };
+}
+// Always load deployment metadata from a separate local folder. No switch
+// changes source labels on in-memory rehearsal sessions or exported files.
+export const release = releaseConfig();
+export const cfg = release ? release.config : demo,
+  rules = release ? release.rules : JSON.parse(read("settings.json")),
+  docs = release ? release.docs : template,
+  tasks = cfg.tasks,
+  times = release ? cfg.timing_seconds : cfg.timing_demo_only_seconds;
+// The same build-specific work samples drive both conditions. Never trust
+// the browser for actor, costs, valid actions, branch text or the outcome.
+export const labs = Object.assign({}, ...["social","tech","craft"].map(x=>JSON.parse(read(x+".json"))));
+const route = s=>labs[s.chosen]?.routes[s.plan+(s.change||"X")];
+export const iso = (t) => new Date(t).toISOString(),
+  check = (x) => {
+    if (!x) throw Error("当前状态不允许此操作，请刷新核对进度");
+  };
+check(
+  (release || (cfg.source_status === "SYNTHETIC" &&
+    cfg.formal_mode_enabled === false &&
+    cfg.candidate_only === true &&
+    cfg.interest_measure.instrument_version === "M30-ZH-REVIEW-01")) &&
+    cfg.stage === "S2" &&
+    cfg.interest_measure.fixed_dimension_order.join("") === "RIASEC" &&
+    cfg.allocation.method === "randomized_permuted_blocks" &&
+    cfg.allocation.block_size === 4 &&
+    cfg.allocation.ratio.GAME === 1 &&
+    cfg.allocation.ratio.SCENARIO === 1 &&
+    Number.isSafeInteger(rules.cap) &&
+    rules.cap > 0 &&
+    (release || rules.cap <= cfg.allocation.synthetic_cap) &&
+    [rules.stop, rules.snapshot].every(
+      (t) => t === null || Number.isFinite(Date.parse(t)),
+    ) &&
+    ["task", "review", "reflection"].every(
+      (k) => Number.isSafeInteger(times[k]) && times[k] > 0,
+    ),
+);
+const options = new Map();
+check(tasks.length === 3 && new Set(tasks.map((t) => t.event_id)).size === tasks.length);
+for (const task of tasks) {
+  check(task.event_id && task.initial_budget === 1 && task.options.length === 4);
+  for (const o of task.options) {
+    const id=o.activity_id, lab=labs[id];
+    const has=x=>typeof x==="string" && !!x.trim();
+    check(/^K\d\d$/.test(id)&&!options.has(id)&&o.cost===1&&o.title&&o.outcome_id&&lab&&
+        o.clue===lab.clue&&o.goal_contribution===lab.goal&&
+        [lab.clue,lab.goal,lab.question,lab.adjust].every(has));
+    for(const p of ["A","B"]){
+      check([lab.plans[p].title,lab.plans[p].desc,lab.plans[p].feedback].every(has));
+      const {routes:r}=lab;
+      check(equal(r[p+"X"].steps.slice(0,2),r[p+"Y"].steps.slice(0,2)));
+      for(const a of ["X","Y"]){
+        const q=r[p+a];
+        check([q.result,lab.changes[a].title,lab.changes[a].desc].every(has));
+        check(q.steps.length===3&&q.steps.every(st=>has(st.title)&&st.valid.length&&
+            st.valid.every(v=>typeof v==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(v))&&
+            new Set(st.valid).size===st.valid.length));
+      }
+    }
+    options.set(id, o);
+  }
+}
+check(Object.keys(labs).length === options.size);
+// 兴趣前测.py · M30-ZH-REVIEW-01. Browser choices are numbered 1–5.
+// Preserve those original responses; only the scoring key uses 0–4.
+export function rehearsalScores(values) {
+  if (values.includes("skip") || values.every((x) => x === "1")) return null;
+  const totals = [0, 0, 0, 0, 0, 0];
+  values.forEach((choice, i) => {
+    totals[i % 6] += Number(choice) - 1;
+  });
+  return totals;
+}
+export const shuffle = (a) => {
+  for (let i = a.length - 1; i; i--) {
+    let j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+export const fresh = () => ({
+  id: "S" + uid(),
+  token: uid(),
+  source: cfg.source_status,
+  protocol: rules.protocol,
+  config: cfg.config_version,
+  stage: "consent",
+  start: Date.now(),
+  eventIndex: 0,
+  rounds: [],
+  answers: [],
+  budget: tasks[0].initial_budget,
+  logs: [],
+  cards: [],
+  forms: {},
+  practice: 0,
+  step: 0,
+  rev: 0,
+});
+const current = (s) => tasks[s.eventIndex];
+const option = (s, id) => current(s).options.find((o) => o.activity_id === id);
+export function log(
+  s,
+  type,
+  actor = "system",
+  id = s.stage === "task" ? s.chosen || s.open || "" : "",
+  detail = "",
+  before = s.budget,
+) {
+  const t = Math.max(Date.now() - s.start, s.logs.at(-1)?.t_ms || 0);
+  const inTask = s.stage === "task";
+  const selected = !!id && inTask && id === s.chosen;
+  const card = ["judge","review_card_visible","judgment_shown"].includes(type)
+    ? s.cards.find((x) => x.id === detail) : undefined;
+  s.logs.push({
+    seq: s.logs.length + 1,
+    t_ms: t,
+    time: iso(s.start + t),
+    stage: s.stage,
+    event_id: inTask ? current(s).event_id : card?.event_id ?? "",
+    event_type: type,
+    executor: actor,
+    activity_id: id,
+    attempt_id: selected ? s.attempt : "",
+    state_version: s.rev + 1,
+    detail,
+    budget_before: inTask ? before : "",
+    budget_after: inTask ? s.budget : "",
+    result_displayed: selected && !!s.displayed,
+    outcome_id: selected && s.step === 3 ? option(s, id).outcome_id+"_"+s.plan+s.change : "",
+  });
+}
+function enter(s, stage) {
+  delete s.forms[s.stage];
+  if (stage === "ended") s.endTime = iso(Date.now());
+  s.stage = stage;
+  s.clock = null;
+  s.deadline = null;
+  log(s, "enter_" + stage);
+}
+function makeCard(s) {
+  // A disclosed or inspected choice is not a committed activity. Episode
+  // pointers include only this attempt's facts, not adjacent previews.
+  if (!s.chosen) return;
+  const o = option(s, s.chosen);
+  const events = s.logs.filter((e) =>
+    e.event_id === current(s).event_id && e.attempt_id === s.attempt &&
+    ["confirm", "plan", "step", "feedback", "adapt", "complete", "display"].includes(e.event_type));
+  const steps = events.filter((e) => e.event_type === "step");
+  const actor = steps[0]?.executor ?? "none";
+  const shown = events.some((e) => e.event_type === "display");
+  check(events[0]?.event_type === "confirm" && steps.length === s.step &&
+    steps.every((e) => e.executor === (s.arm === "GAME" ? "participant" : "system")));
+  const lab=labs[s.chosen];
+  let text="你选择了「"+o.title+"」。";
+  if(s.plan) text+="你选了方案「"+lab.plans[s.plan].title+"」。";
+  const prefix=actor==="system"?"系统展示了":"你完成了";
+  if(steps.length)text+=prefix+steps.slice(0,2).map(e=>e.detail).join("、")+"。";
+  if(s.feedbackShown)text+="当时显示："+lab.plans[s.plan].feedback;
+  if(s.change)text+="你随后选择「"+lab.changes[s.change].title+"」。";
+  if(steps[2])text+=prefix+steps[2].detail+"。";
+  text+=steps.length<3?"活动未完成。":shown?"系统显示："+route(s).result:"未记录结果展示。";
+  s.cards.push({
+    id: uid(), event_id: current(s).event_id, activity_id: s.chosen,
+    text, actor, seq: events.map((e) => e.seq), order: events[0].seq,
+  });
+}
+function finish(s, why, end) {
+  const task = current(s);
+  const status = s.step === 3 ? "完成" : why;
+  log(s, "finish", "system", s.chosen || "", why);
+  makeCard(s);
+  s.rounds.push({
+    event_id: task.event_id, status, reason: why, activity_id: s.chosen || "",
+    plan:s.plan, change:s.change, answers:s.answers.slice(),
+    start: s.clock, end, pauseMs: s.taskPause || 0,
+    activeMs: s.clock ? Math.max(0, end - s.clock - (s.taskPause || 0)) : null,
+    completedSteps: s.step, displayed: !!s.displayed,
+  });
+  if (why !== "退出" && s.eventIndex + 1 < tasks.length) {
+    s.eventIndex++;
+    Object.assign(s, {
+      chosen: null, open: null, attempt: null, step: 0, answers: [],
+      plan:null,change:null,feedbackShown:false,
+      displayed: false, taskPause: 0, budget: current(s).initial_budget,
+    });
+    enter(s, "task");
+    return;
+  }
+  s.taskEnd = end;
+  s.taskStatus = s.rounds.length === tasks.length && s.rounds.every((r) => r.status === "完成")
+    ? "完成" : "中断";
+  s.index = 0;
+  if (why !== "退出") enter(s, "review");
+}
+function lock(s, text, missing) {
+  s.text = text;
+  s.missing = missing;
+  s.locked = iso(Date.now());
+  s.textId = "T" + uid();
+  delete s.draft;
+  log(s, "locked");
+  if (missing === "退出" || missing === "未呈现") return;
+  enter(s, s.cards.length ? "judgment" : "experience");
+  if (!s.cards.length) log(s, "no_cards");
+}
+export function tick(s) {
+  if (!s.paused && s.deadline && Date.now() >= s.deadline) {
+    s[s.stage + "End"] = s.deadline;
+    log(s, "timeout");
+    if (s.stage === "task") finish(s, "到时", s.deadline);
+    else if (s.stage === "review") enter(s, "reflection");
+    else lock(s, s.draft || "", s.draft?.trim() ? "" : "到时空白");
+    s.rev++;
+  }
+}
+export function change(s, p, db) {
+  const a = p.action,
+    n = Date.now(),
+    stage = s.stage,
+    game = s.arm === "GAME",
+    task = current(s),
+    o = option(s, s.chosen),
+    who = "participant";
+  if (
+    (a === "allocate" && s.arm) ||
+    (a === "submit" && s.locked) ||
+    (a === "confirm" && s.chosen === p.id && s.chosen)
+  )
+    return;
+  check((!s.paused || a === "exit") && stage !== "ended" && p.rev === s.rev);
+  if (stage === "task" && p.eventIndex !== undefined) check(p.eventIndex === s.eventIndex);
+  const at = (x) => check(stage === x),
+    record = () => log(s, a, who);
+  if (a === "exit") {
+    if (s.paused && s.clock) {
+      s[stage + "Pause"] = (s[stage + "Pause"] || 0) + n - s.paused;
+    }
+    s.paused = null;
+    record();
+    s.reason = "退出";
+    s.exitStage = stage;
+    if (s.clock) s[stage + "End"] = n;
+    if (stage === "task") finish(s, "退出", n);
+    if (s.arm && !s.locked) lock(s, "", "退出");
+    enter(s, "ended");
+  } else if (a === "consent") {
+    at("consent");
+    check(typeof p.agree === "boolean");
+    if (p.agree) {
+      check(
+        ["yes", "no"].includes(p.eligible) && ["yes", "no"].includes(p.prior) &&
+        p.credential === s.id.slice(0, 8) &&
+        typeof p.quote === "boolean" && typeof p.contact === "boolean",
+      );
+      s.eligible = p.eligible === "yes" && p.prior === "no";
+      if (s.eligible) {
+        s.person = "P" + uid();
+        s.prior = p.prior;
+        s.credential = p.credential;
+        s.quote = p.quote;
+        s.contact = p.contact;
+      }
+    }
+    s.agree = p.agree;
+    s.consentTime = iso(n);
+    record();
+    if (!s.agree || !s.eligible) {
+      s.reason = !s.agree ? "不同意" : "资格未通过";
+      s.exitStage = stage;
+    }
+    enter(s, s.reason ? "ended" : "baseline");
+  } else if (a === "baseline") {
+    at("baseline");
+    check(
+      Array.isArray(p.values) &&
+        p.values.length === 30 &&
+        p.values.every(
+          (x) => typeof x === "string" && /^[1-5]$|^skip$/.test(x),
+        ),
+    );
+    s.baseline = p.values;
+    s.scores = rehearsalScores(p.values);
+    s.baseTime = iso(n);
+    record();
+    if (!s.scores) {
+      s.reason = p.values.includes("skip") ? "前测缺失" : "前测全部为最低选项，请联系主持人";
+      s.exitStage = stage;
+    }
+    enter(s, s.reason ? "ended" : "allocate");
+  } else if (a === "allocate") {
+    at("allocate");
+    check(
+      s.eligible &&
+        s.agree &&
+        s.baseline &&
+        !s.reason &&
+        (!rules.stop || n < Date.parse(rules.stop)) &&
+        s.scores,
+    );
+    const k = db
+      .prepare("select count(*) as n from slots where person is not null")
+      .get().n;
+    check(k < rules.cap);
+    if (k % 4 === 0)
+      shuffle(["GAME", "GAME", "SCENARIO", "SCENARIO"]).forEach((arm, i) =>
+        db.prepare("insert into slots values(?,?,null)").run(k + i, arm),
+      );
+    s.arm = db.prepare("select arm from slots where k=?").get(k).arm;
+    db.prepare("update slots set person=? where k=?").run(s.person, k);
+    s.slot = k + 1;
+    s.allocated = iso(n);
+    log(s, a);
+    enter(s, "tutorial");
+  } else if (a === "practice") {
+    at("tutorial");
+    check(["GAME", "SCENARIO"].includes(p.arm));
+    if (!s.practice) s.tutorialStart = n;
+    if (p.arm !== s.arm) {
+      s.actual = p.arm === "GAME" ? "GAME" : "SCENARIO";
+      s.reason = "错组";
+      s.exitStage = stage;
+      log(s, "wrong_arm");
+      lock(s, "", "未呈现");
+      enter(s, "ended");
+    } else {
+      check(p.part === s.practice);
+      s.actual = s.arm;
+      if (s.practice === 4) s.tutorialEnd = n;
+      record();
+      if (++s.practice === 5) enter(s, "task");
+    }
+  } else if (a === "ready") {
+    check(times[stage] && !s.clock);
+    s.clock = n;
+    s[stage + "Start"] ??= n;
+    s.deadline = n + times[stage] * 1000;
+    log(s, "ready");
+    if (stage === "task")
+      for (const x of task.options)
+        log(s, "available", "system", x.activity_id);
+  } else if (a === "reviewVisible") {
+    at("review");
+    const card=s.cards.find(x=>x.id===p.id);
+    check(s.clock&&card);
+    if(card.shown)return;
+    card.shown=iso(n);
+    log(s,"review_card_visible","system","",card.id);
+  } else if (a === "draft") {
+    at("reflection");
+    check(s.clock && typeof p.text === "string");
+    s.draft = p.text;
+    record();
+  } else if (a === "form") {
+    check(["experience", "baseline", "judgment", "consent"].includes(stage));
+    if (stage === "consent") return;
+    check(p.values && Object.getPrototypeOf(p.values) === Object.prototype);
+    s.forms[stage] = p.values;
+    record();
+  } else if (a === "write") {
+    at("review");
+    check(s.clock);
+    s.reviewEnd = n;
+    record();
+    enter(s, "reflection");
+  } else if (a === "submit") {
+    at("reflection");
+    check(s.clock && typeof p.text === "string");
+    s.reflectionEnd = n;
+    record();
+    lock(
+      s,
+      p.skip ? "" : p.text,
+      p.skip ? "拒答" : p.text.trim() ? "" : "空白",
+    );
+  } else if (a === "cardShown") {
+    at("judgment");
+    let card = s.cards[s.index];
+    check(card && !card.jShown);
+    card.jShown = iso(n);
+    log(s, "judgment_shown", "system", "", card.id);
+  } else if (a === "judge") {
+    at("judgment");
+    check(s.cards[s.index]?.jShown && typeof (p.reason ?? "") === "string");
+    check(
+      [
+        "比较符合我",
+        "取决于情境",
+        "仍不确定",
+        "不代表我的兴趣",
+        "不愿回答",
+      ].includes(p.value),
+    );
+    Object.assign(s.cards[s.index++], {
+      value: p.value,
+      reason: p.reason || "",
+      judged: iso(n),
+    });
+    s.forms.judgment = {};
+    log(s, a, who, "", s.cards[s.index - 1].id);
+    if (s.index === s.cards.length) enter(s, "experience");
+  } else if (a === "experience") {
+    at("experience");
+    check(
+      Array.isArray(p.values) &&
+        p.values.length === 10 &&
+        p.values.every((x) => typeof x === "string") &&
+        p.values.slice(0, 6).every((x) => /^[1-7]$|^跳过$/.test(x)) &&
+        ["从不", "少于每月一次", "每月", "每周", "大部分日子", "跳过"].includes(p.values[6]) &&
+        /^[1-5]$|^跳过$/.test(p.values[9]),
+    );
+    s.experience = p.values;
+    s.experienceTime = iso(n);
+    record();
+    enter(s, "debrief");
+  } else if (a === "end") {
+    at("debrief");
+    s.done = true;
+    record();
+    enter(s, "ended");
+  } else {
+    at("task");
+    check(s.clock);
+    if (a === "visible" || a === "approached") {
+      check(option(s, p.id) && !o && !s.open);
+      if (a === "approached") check(game);
+      if (s.logs.some((e) => e.event_type === a && e.activity_id === p.id))
+        return;
+      log(s, a, a === "visible" ? "system" : who, p.id);
+    } else if(a==="inspect_material"){
+      check(!o&&s.open===p.id&&option(s,p.id)&&["A","B"].includes(p.plan));
+      log(s,"inspect_material",who,p.id,labs[p.id].plans[p.plan].title);
+      s.logs.at(-1).answer=p.plan;
+    } else if(a==="compare"){
+      check(!o&&taskIds(s,"open").length>0);
+      log(s,"compare",who,"",taskIds(s,"open").join(","));
+    } else if(a==="archive"){
+      check(!o&&s.rounds.some(t=>t.activity_id===p.id&&t.displayed));
+      log(s,"archive",who,"",p.id);
+    } else if (a === "open") {
+      check(
+        !o && !s.open &&
+          option(s, p.id) &&
+          s.logs.some(
+            (e) => e.event_type === "visible" && e.activity_id === p.id,
+          ),
+      );
+      s.open = p.id;
+      record();
+    } else if (a === "back") {
+      check(!o && s.open);
+      record();
+      s.open = null;
+    } else if (a === "confirm") {
+      check(
+        !o && s.open === p.id && option(s, p.id) && s.budget >= option(s, p.id).cost,
+      );
+      s.chosen = p.id;
+      s.attempt = uid();
+      s.budget -= option(s, p.id).cost;
+      log(s, a, who, p.id, "", s.budget + option(s, p.id).cost);
+    } else if (a === "plan") {
+      check(o&&!s.plan&&s.step===0&&["A","B"].includes(p.value));
+      s.plan=p.value;
+      log(s,"plan",who,s.chosen,labs[s.chosen].plans[s.plan].title);
+      s.logs.at(-1).answer=s.plan;
+    } else if (a === "feedback") {
+      check(o&&s.plan&&s.step===2&&!s.feedbackShown);
+      s.feedbackShown=true;
+      log(s,"feedback","system",s.chosen,labs[s.chosen].plans[s.plan].feedback);
+    } else if (a === "adapt") {
+      check(o&&s.feedbackShown&&s.step===2&&!s.change&&["X","Y"].includes(p.value));
+      s.change=p.value;
+      log(s,"adapt",who,s.chosen,labs[s.chosen].changes[s.change].title);
+      s.logs.at(-1).answer=s.change;
+    } else if (a === "step") {
+      check(o && s.plan && (s.step!==2||s.change) && s.step < 3 && p.step === s.step);
+      const allowed=route(s).steps[s.step].valid;
+      if (!game) check(p.answer === allowed[0]);
+      if (!allowed.includes(p.answer)) {
+        log(s, "retry", who, s.chosen, "步骤 " + (s.step + 1));
+        s.rev++;
+        return;
+      }
+      s.answers.push(p.answer);
+      log(
+        s,
+        a,
+        game ? who : "system",
+        s.chosen,
+        route(s).steps[s.step++].title,
+      );
+      s.logs.at(-1).answer = p.answer;
+      if (s.step === 3) log(s, "complete", game ? who : "system");
+    } else if (a === "display") {
+      check(s.step === 3 && !s.displayed);
+      s.displayed = true;
+      log(s, a);
+    } else if (a === "finish") {
+      log(s, "advance", who);
+      finish(s, s.step === 3 ? "完成" : "中断", n);
+    } else check(false);
+  }
+  s.rev++;
+}
+export function view(s) {
+  const {
+    id,
+    stage,
+    rev,
+    arm,
+    practice,
+    deadline,
+    paused,
+    reason,
+  } = s;
+  if (stage === "ended") return { id, stage, rev, reason, done: !!s.done };
+  if (paused) return { id, stage, rev, paused };
+  return {
+    id,
+    stage,
+    rev,
+    arm,
+    practice,
+    deadline,
+    paused,
+    reason,
+    form: s.forms[stage],
+    materials: ["consent", "debrief"].includes(stage)
+      ? (release ? release.materials : s.materials) : undefined,
+    cardCount: s.cards.length,
+    ...(stage === "review"
+      ? { cards: s.cards, scores: s.scores }
+      : stage === "reflection"
+        ? { draft: s.draft }
+        : stage === "judgment"
+          ? { card: s.cards[s.index], index: s.index }
+          : {}),
+    ...(stage === "task"
+      ? {
+          eventIndex: s.eventIndex, previousStatus: s.rounds.at(-1)?.status,
+          budget: s.budget, chosen: s.chosen, open: s.open, step: s.step,
+          displayed: !!s.displayed, answers: s.answers, plan:s.plan,change:s.change,feedbackShown:s.feedbackShown,
+          voyage:s.rounds.filter(t=>t.status==="完成"&&t.displayed).map(({activity_id,plan,change,answers})=>({activity_id,plan,change,answers})),
+          seen: taskIds(s, "visible"),
+          approached: taskIds(s, "approached"),
+          visited: taskIds(s, "open"),
+        }
+      : {}),
+  };
+}
+function taskIds(s, type) {
+  return [...new Set(s.logs.filter((e) =>
+    e.event_id === current(s).event_id && e.event_type === type).map((e) => e.activity_id))];
+}

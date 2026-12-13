@@ -1,0 +1,21 @@
+.lab-tech{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(265px,1fr);gap:18px;align-items:center;min-width:0;color:#e7f2ea;text-align:left;line-height:1.6}
+.lab-tech .tb-glass{width:100%;border:1px solid #375763;box-shadow:inset 0 4px 16px #05141e7a;border-radius:13px;background:radial-gradient(ellipse at 32% 18%,#19516035,transparent 75%),linear-gradient(90deg,#3d6b701e 1px,transparent 1px) 0 0/20px 20px,linear-gradient(0deg,#3d6b701e 1px,transparent 1px) 0 0/20px 20px,#0a2330;min-width:0}
+.lab-tech .tb-glass svg{display:block;width:100%;max-height:314px;aspect-ratio:720/296;user-select:none;touch-action:manipulation;font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+.lab-tech .tb-key[role=button]{cursor:pointer;outline:none}
+.lab-tech .tb-key[role=button]:is(:hover,:focus-visible)>rect:first-of-type,.lab-tech .tb-cue>rect:first-of-type{stroke:#ffcd86;stroke-width:3;filter:drop-shadow(0 0 5px #faaa3f55)}
+.lab-tech .tb-key[role=button]:hover text{fill:#ffdfa3}
+.lab-tech .tb-cue{filter:drop-shadow(0 0 6px #ffb85a88)}
+.lab-tech .tb-help{display:flex;flex-direction:column;gap:10px;padding:10px 16px 10px 2px}
+.lab-tech .tb-title{font-size:clamp(19px,1.5vw,23px);letter-spacing:.02em;color:#f7f5e6;font-weight:700;line-height:1.3}
+.lab-tech .tb-eyebrow{font-weight:700;letter-spacing:.11em;font-size:14px;color:#75e4cd}
+.lab-tech .tb-prompt{font-size:16px;line-height:1.72;color:#edf5f1}
+.lab-tech .tb-tip{font-size:14px;line-height:1.65;color:#bdced0;border-top:1px solid #406069;padding-top:10px}
+.lab-tech .tb-send{animation:tech-empty .67s both ease-in-out}
+.lab-tech .tb-slide{animation:tech-light .67s both ease-in-out}
+.lab-tech .tb-cruise{animation:tech-pallet .67s both ease-in-out}
+@keyframes tech-empty{from{transform:translate(52px,65px)}to{transform:translate(628px,65px)}}
+@keyframes tech-light{from{transform:translate(77px,138px)}to{transform:translate(473px,138px)}}
+@keyframes tech-pallet{from{transform:translate(65px,0)}to{transform:translate(412px,0)}}
+@media(max-width:900px){.lab-tech{grid-template-columns:minmax(0,1fr);gap:12px}.lab-tech .tb-help{grid-row:1;padding:0;gap:5px}.lab-tech .tb-tip{padding-top:5px}.lab-tech .tb-title{font-size:18px}}
+@media(max-width:610px){.lab-tech .tb-glass{overflow-x:auto}.lab-tech .tb-glass svg{min-width:590px}}
+@media(prefers-reduced-motion:reduce){.lab-tech .tb-send,.lab-tech .tb-slide,.lab-tech .tb-cruise{animation:none}}

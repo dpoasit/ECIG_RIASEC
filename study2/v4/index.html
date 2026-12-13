@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>潮汐方舟 · 本机演练</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/ark.css" />
+  <link rel="stylesheet" href="/stations.css" />
+  <link rel="stylesheet" href="/craft.css" />
+  <link rel="stylesheet" href="/social.css" />
+  <link rel="stylesheet" href="/tech.css" />
+  </head>
+  <body>
+  <main>
+    <header>
+      <b class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36">
+        <rect width="36" height="36" rx="10" fill="#12645d"/>
+        <path d="M6 21h24l-5 7H11ZM17 7v11H8ZM20 10l8 8h-8Z" fill="#fffcf5"/>
+        <circle cx="26" cy="9" r="2.5" fill="#f3bd75"/>
+      </svg>工作活动兴趣研究</b>
+      <small class="synthetic">SYNTHETIC · 仅限虚构信息</small>
+      <strong id="clock" role="timer"></strong>
+    </header>
+    <div id="stage"></div>
+    <article id="app" tabindex="-1"><p>正在连接本机服务…</p></article>
+    <footer id="foot"></footer>
+    <div id="notice"><span id="msg" role="status"></span>
+      <button hidden id="retry" onclick="retrySave()">重新保存</button>
+    </div>
+  </main>
+  <script src="/forms.js"></script>
+  <script src="/scene.js"></script>
+  <script src="/stations.js"></script>
+  <script src="/craft.js"></script>
+  <script src="/social.js"></script>
+  <script src="/tech.js"></script>
+  <script src="/play.js"></script>
+  <script>
+    const $ = (x) => document.getElementById(x),
+      app = $("app"),
+      esc = (x) =>
+        String(x ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+    let fieldMode=false;
+    let s,
+      c,
+      role = location.pathname.slice(1),
+      key = role ? "" : sessionStorage.v4 || "",
+      queue = Promise.resolve(),
+      x = 50,
+      y = 50,
+      moving = false;
+    async function api(path, p = {}) {
+      let r;
+      try {
+        r = await fetch("/" + path, {
+          method: "POST",
+          headers: { authorization: key, "content-type": "application/json" },
+          body: JSON.stringify(p),
+          signal: AbortSignal.timeout(10000),
+        });
+      } catch {
+        throw Error("无法连接本机服务，请检查服务是否运行。");
+      }
+      let v = await r.json();
+      if (!r.ok) throw Object.assign(Error(v.error), { status: r.status });
+      return v;
+    }
+    const btn = (t, fn, cls = "") =>
+        '<button type="button" class="' + cls + '" onclick="' + esc(fn) + '">' + esc(t) + "</button>",
+      go = (t, a, p = {}) =>
+        btn(t, "act(" + JSON.stringify(a) + "," + JSON.stringify(p) + ")");
+    // Serialize updates, keeping at most the newest unsent draft of each form.
+    let pending = null, navigating = false, polling = false, retryPaint = false;
+    function screen(v) {
+      return [v.id, v.stage, v.eventIndex, v.index, v.practice, v.plan, v.change, v.step, v.open, v.chosen, !!v.paused].join("/");
+    }
+    function retrySave() {
+      if (pending) act(pending.action, pending.p, true);
+    }
+    function act(action, p = {}, quiet = false) {
+      if (previewMode) return previewAct(action,p);
+      if (role || !key || !s) return;
+      const at = screen(s);
+      const save = action === "draft" || action === "form";
+      const entry = { action, p, at };
+      if (!quiet && navigating) return queue;
+      if (!quiet) navigating = true;
+      if (quiet && save) {
+        pending = entry;
+        $("retry").hidden = true;
+        warn("正在保存…");
+      }
+      queue = queue
+        .then(async () => {
+          if (!s || at !== screen(s) || (quiet && save && pending !== entry)) return;
+          if (action === "ready" && s.deadline) return;
+          if (action === "cardShown" && s.card?.jShown) return;
+          if (action === "visible" && s.seen.includes(p.id)) return;
+          if (action === "display" && s.displayed) return;
+          if (action === "feedback" && s.feedbackShown) return;
+          if (action === "approached" && s.approached?.includes(p.id)) return;
+          if (action === "practice" && p.part === 4) {
+            x = y = 50;
+            cancelAnimationFrame(moving);
+          }
+          let v = await api("in", { action, ...p, rev: s.rev, eventIndex: s.eventIndex });
+          if (!s || v.id !== s.id || v.rev < s.rev) return;
+          s = v;
+          if (s.stage === 'task' && ['visible','approached'].includes(action)) refreshMarkers();
+          if (action === "ready") { $("clock").textContent = s.deadline ? timeLeft() : ""; if(s.stage==="task")refreshMarkers(); }
+          if (pending === entry || at !== screen(v)) pending = null;
+          if (!quiet || at !== screen(v)) render();
+          else if (!pending && save) warn(action === "draft" ? "草稿已保存" : "已保存");
+          if (action === "step" && p.step === v.step)
+            warn("请再对照面板中的线索，调整你的操作。");
+        })
+        .catch(async (e) => {
+          if (!s || at !== screen(s)) return;
+          if (e.status === 400) await refreshState();
+          if (!s || at !== screen(s)) return;
+          if (quiet && !save) retryPaint = true;
+          if (pending) $("retry").hidden = false;
+          warn("保存失败，请保留当前页面并重试。" + e.message, true);
+          if(!quiet && action==="step") { navigating=false; render(); warn("本步未保存，请检查连接后重试。",true); }
+        })
+        .finally(() => { if (!quiet) navigating = false; });
+      return queue;
+    }
+    const roles = { host: "主持人", coordinator: "协调员", keeper: "数据保管人" };
+    let adminPage = "", adminBusy = false;
+    function staffLogin() {
+      document.body.className = "staff";
+      document.title = roles[role] + (fieldMode?" · 正式场次":" · 合成演练");
+      app.innerHTML = `<div class="eyebrow">STUDY 2　/　研究端</div>
+        <h1>${roles[role]}工作台</h1>
+        <p>请使用本机的${roles[role]}密钥。离开工位前请退出。</p>
+        <label for="roleKey">角色密钥</label>
+        <div class="login"><input type="password" id="roleKey" autocomplete="off" placeholder="角色密钥">
+        ${btn("进入工作台", "login()", "primary")}</div>`;
+      $("roleKey").onkeydown = (e) => { if (e.key === "Enter") login(); };
+    }
+    async function login() {
+      if (adminBusy || key) return;
+      key = $("roleKey").value.trim();
+      if (!key) return warn("请填写角色密钥。", true);
+      try {
+        adminBusy = true;
+        await api("auth", { role });
+        app.innerHTML = `<div class="row"><h1>${roles[role]}工作台</h1>
+          ${btn("退出工作台", "location.reload()")}</div>
+          <nav class="toolbar">${role === "keeper"
+            ? btn("一键导出", "admin('export')", "primary") +
+              btn("备份", "admin('backup')") + btn("人工脱敏", "admin('texts')")
+            : btn("查看进度", "admin('progress')") +
+              (role === "host" ? (fieldMode ? "" : btn("研究材料设置", "admin('materials')"))
+                : btn("停止新分配", "admin('halt',{halt:true})", "danger") +
+                  btn("恢复分配", "admin('halt',{halt:false})"))}</nav>
+          <div id="panel"></div>`;
+        warn("");
+        if (role === "keeper") {
+          $("panel").innerHTML = "<p>导出与备份保存在本机。制作盲评包前，请在“人工脱敏”中逐份核对正文。</p>";
+        } else {
+          adminBusy = false;
+          await admin("progress");
+        }
+      } catch (e) {
+        key = "";
+        warn(e.status ? "请核对角色和密钥。" : e.message, true);
+      } finally {
+        adminBusy = false;
+      }
+    }
+    function progress(info, sessions) {
+      const panel = $("panel");
+      const active = sessions.find((t) => t.stage !== "ended");
+      const actions = (t) => {
+        const controlBtn = (op, text, cls = "") => btn(text, "control('" + t.id + "','" + op + "')", cls);
+        return controlBtn(t.paused ? "resume" : "pause", t.paused ? "恢复" : "暂停") +
+          controlBtn("help", "登记帮助") + controlBtn("fault", "登记故障") +
+          controlBtn("stop", "停止本场", "danger");
+      };
+      const count = (label, n) => `<div><dt>${label}</dt><dd>${n}</dd></div>`;
+      const html = `<dl class="stats">
+        ${count("已分配 / 上限", info.allocated + " / " + info.cap)}
+        ${count("进行中", info.active)}${count("已锁原文", info.locked)}${count("已完成", info.completed)}
+        </dl><div class="row"><span>${esc(info.reason || "开放新分配")}</span>
+        <small>构建 ${esc(info.build.slice(0, 12))} · 进度自动更新</small></div>
+        ${role === "host" && active && info.active === 1 && singleMode
+          ? '<aside>仅在原页面已关闭且核对场次后接回。本操作将使旧入口失效。' +
+            btn("接回本机场次", "recover('" + active.id + "')", "primary") + '</aside>' : ""}
+        <h2>场次进度</h2>${sessions.reverse().sort((a, b) =>
+          Number(a.stage === "ended") - Number(b.stage === "ended"))
+          .map((t) => `<section class="session"><div class="row">
+          <b>${esc(t.id.slice(0, 8))}　${esc(stages[t.stage])}${Number.isInteger(t.eventIndex)?" · "+course[t.eventIndex]:""}</b>
+          <span>${t.paused ? "已暂停" : t.deadline ? "截止 " + new Date(t.deadline).toLocaleTimeString() : ""}
+          ${esc(t.done ? "已完成" : t.reason || "")}</span></div>
+          <small>${t.allocated ? "已分配" : "未分配"}　${t.missing ? "原文缺失" : t.locked ? "原文已锁定" : "未锁定"}</small>
+          ${role === "host" && t.stage !== "ended" ? '<div>' + actions(t) + '</div>' : ""}</section>`).join("") || "<p>还没有场次。</p>"}`;
+      if (panel.dataset.last !== html) {
+        panel.innerHTML = html;
+        panel.dataset.last = html;
+      }
+    }
+    async function admin(path, p = {}, refresh = false) {
+      if (adminBusy || !key) return;
+      adminBusy = true;
+      if (!refresh) warn("");
+      try {
+        let v = await api(path, p);
+        const panel = $("panel");
+        if (path === "progress" || path === "halt" || path === "control") {
+          const [info, sessions] = await Promise.all([
+            api("overview"), path === "progress" ? v : api("progress"),
+          ]);
+          progress(info, sessions);
+          adminPage = "progress";
+          if (refresh && $("notice").classList.contains("error")) warn("");
+          if (path !== "progress") warn("操作已记录");
+        } else if (path === "materials") {
+          adminPage = "materials";
+          delete panel.dataset.last;
+          panel.innerHTML = "<h2>研究材料设置</h2><p>仅用虚构资料。保存后只影响新场次。</p><div class='fields'>" +
+            v.fields.map((f, i) => `<label>${esc(f)}<input class="material" maxlength="499" value="${esc(v.materials[i])}"></label>`).join("") +
+            "</div>" + btn("保存设置", "admin('materials',{values:[...document.querySelectorAll('.material')].map(t=>t.value.trim())})", "primary");
+          if (p.values) warn("设置已保存");
+        } else if (path === "texts") {
+          adminPage = "texts";
+          panel.innerHTML = "<h2>人工脱敏</h2><p>仅勾选完成去识别和复核的正文。此处编辑不会修改原文。</p>" +
+            (v.length ? v.map((t, i) => `<section class="text-review">
+              <label>文本 ${i + 1}<textarea data-id="${esc(t.id)}" oninput="this.closest('section').querySelector('input').checked=false"></textarea></label>
+              <label><input type="checkbox">已人工复核并去识别</label></section>`).join("") +
+              btn("生成两份盲包", "blind()", "primary") : "<p>尚无可复核原文。</p>");
+          panel.querySelectorAll("textarea").forEach((el, i) => { el.value = v[i].text; });
+        } else {
+          const label = { backup: "备份", export: "导出", blind: "两份盲包" }[path];
+          if (!$("result")) panel.insertAdjacentHTML("beforebegin", '<aside id="result"></aside>');
+          $("result").innerHTML = `<b>${label}已保存在本机</b><p><code>${esc(v.out)}</code></p>`;
+          $("result").scrollIntoView({ block: "center" });
+        }
+      } catch (e) {
+        warn(e.message, true);
+      } finally {
+        adminBusy = false;
+      }
+    }
+    async function control(id, op) {
+      const note = prompt((op === "stop" ? "停止后不能恢复本场。" : "") + "请填写操作说明，勿写姓名或其他身份信息。");
+      if (note === null) return;
+      if (!note.trim() || note.length > 1000) return warn("请填写 1 至 1000 字的操作说明。", true);
+      await admin("control", { id, op, note });
+    }
+    function blind() {
+      let rows = [...app.querySelectorAll(".text-review")]
+        .filter((t) => t.querySelector("input").checked)
+        .map((t) => ({
+          id: t.querySelector("textarea").dataset.id,
+          text: t.querySelector("textarea").value,
+        }));
+      if (!rows.length || rows.some((r) => !r.text.trim())) return warn("请核对并勾选非空的脱敏正文。", true);
+      admin("blind", { review: true, rows });
+    }
+    async function recover(id) {
+      if (adminBusy || !confirm("确认接回场次 " + id.slice(0, 8) + "？接回将关闭本页工作台，原入口失效。")) return;
+      adminBusy = true;
+      try {
+        const session = await api("recover", { id });
+        sessionStorage.v4 = session.token;
+        key = "";
+        location.replace("/");
+      } catch (e) {
+        warn(e.message, true);
+        adminBusy = false;
+      }
+    }
+    let singleMode = true;
+    async function landing() {
+      const status = await api("status");
+      if (c.source !== status.source || c.build !== status.build) throw Error("服务版本已改变，请重新打开页面。");
+      singleMode = status.single;
+      if (!fieldMode && !singleMode && status.available) return startSession();
+      document.body.className = "welcome";
+      $("clock").textContent = $("stage").textContent = $("foot").textContent = "";
+      app.innerHTML = homePage(status);
+      $("foot").innerHTML = fieldMode ? "<small>请按屏幕提示操作。有疑问请联系现场主持人。</small>" : '<small>仅供团队演练，请使用虚构资料。请勿填写个人信息。</small><small>V4　/　' + esc(status.build.slice(0, 10)) + '</small>';
+    }
+    async function startSession() {
+      if (navigating || key) return;
+      navigating = true;
+      try {
+        const session = await api("new",{build:c.build});
+        previewMode = false;
+        sessionStorage.v4 = key = session.token;
+        delete session.token;
+        s = session;
+        x = y = 50;
+        render();
+      } catch (e) {
+        warn(e.message, true);
+      } finally {
+        navigating = false;
+      }
+    }
+    async function refreshState() {
+      if (role || !key || polling) return;
+      const currentKey = key;
+      polling = true;
+      try {
+        const next = await api("state");
+        if (currentKey !== key) return;
+        if (s && next.rev <= s.rev) {
+          if (retryPaint && !document.hidden) {
+            retryPaint = false;
+            if (!pending) warn("");
+            afterPaint();
+          }
+          return;
+        }
+        const preserve = pending && pending.at === screen(next);
+        s = next;
+        if (!preserve && !next.paused) pending = null;
+        render();
+        if (preserve) retrySave();
+      } catch (e) {
+        if (currentKey !== key) return;
+        if (e.status === 400) {
+          sessionStorage.removeItem("v4");
+          key = "";
+          s = pending = null;
+          data = {};
+          app.replaceChildren();
+          await landing();
+          warn("原入口已失效，请核对本机场次。", true);
+        } else if (!s) {
+          throw e;
+        } else if (!pending) {
+          warn(e.message + "请保留页面，计时可能仍在继续。", true);
+        }
+      } finally {
+        polling = false;
+      }
+    }
+    async function init() {
+      const info=await api("status");
+      fieldMode=info.source==="AUTHORIZED";
+      if(fieldMode){document.querySelector(".synthetic").textContent="Study 2　·　本机场次";document.title="潮汐方舟";}
+      if (role) {
+        staffLogin();
+        singleMode = (await api("status")).single;
+        setInterval(() => {
+          if (adminPage === "progress" && !document.hidden) admin("progress", {}, true);
+        }, 2500);
+        return;
+      }
+      c = await api("config");
+      if(!["SYNTHETIC","AUTHORIZED"].includes(c.source))throw Error("服务类型未知，请核对。");
+      if (fieldMode !== (c.source==="AUTHORIZED")) throw Error("场次与服务类型不符，请联系主持人。");
+      if (!fieldMode && !key && location.hash === "#game") return preview("GAME");
+      if (!fieldMode && !key && location.hash === "#scenario") return preview("SCENARIO");
+      if (key) await refreshState();
+      else await landing();
+      setInterval(() => {
+        if (!s || !key || previewMode) return;
+        $("clock").textContent = s.paused ? "已暂停" : s.deadline ? timeLeft() : "";
+        if (!navigating && !polling) queue = queue.then(refreshState).catch(e => warn(e.message, true));
+      }, 750);
+    }
+    window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+    init().catch((e) => {
+      app.innerHTML = "<h1>本机服务暂不可用</h1>" + btn("重新连接", "location.reload()");
+      warn(e.message, true);
+    });
+  </script>
+  </body>
+</html>

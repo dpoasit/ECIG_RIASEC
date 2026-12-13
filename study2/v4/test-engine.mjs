@@ -1,0 +1,491 @@
+// Synthetic-only tests. No access to participant or desktop rehearsal storage.
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { randomUUID, createHash } from "node:crypto";
+import { readFileSync, mkdtempSync, copyFileSync, existsSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+assert.equal(process.env.S2_RELEASE, undefined, "测试不允许指定正式目录");
+const { fresh, read, change, tick, view, cfg, rehearsalScores } = await import("./engine.mjs");
+
+const {labs}=await import("./engine.mjs");
+const answers=Object.fromEntries(Object.keys(labs).map(id=>[id,labs[id].routes.AX.steps.map(k=>k.valid)]));
+const root = mkdtempSync(join(tmpdir(), "HCII1103-SYNTHETIC-"));
+const sample = '=虚构，"比较"\n第二行,中文';
+const baseline = Array.from({length: 30}, (_, i) => String(i % 5 + 1));
+const consent = s => ({
+  eligible: "yes", prior: "no", agree: true, quote: false, contact: false,
+  credential: s.id.slice(0, 8),
+});
+const studyEvent = i => cfg.tasks[i];
+const activity = (i, j) => studyEvent(i).options[j].activity_id;
+const committed = (s, id) => s.logs.filter(e => e.event_type === "confirm" && e.activity_id === id);
+const stats = { source: "SYNTHETIC", started: new Date().toISOString() };
+assert.deepEqual(rehearsalScores(baseline), Array(6).fill(10));
+assert.equal(rehearsalScores(Array(30).fill("1")), null);
+
+function edgeCases() {
+  // The engine is instantiated here in-memory. Advance the test clock only in
+  // this test process. Production timing never accepts a client timestamp.
+  const realNow = Date.now;
+  let now = realNow();
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE slots(k INTEGER PRIMARY KEY,arm TEXT,person TEXT UNIQUE)");
+  Date.now = () => now;
+  try {
+    for (const action of ["consent","exit","ineligible"]) {
+      const s=fresh();
+      const act=(action,p={}) => change(s,{action,rev:s.rev,...p},db);
+      act("form",{values:{agree:"unused",prior:"unused"}});
+      assert(!s.forms.consent && !s.logs.length);
+      if (action==="ineligible") act("consent",{...consent(s),prior:"yes"});
+      else act(action,{agree:false,quote:true,contact:true});
+      assert.equal(s.stage,"ended");
+      for (const k of ["person","arm","credential","quote","contact","prior","baseline"])
+        assert.equal(s[k], undefined);
+    }
+    const arrive = () => {
+      let s = fresh();
+      const act = (action, p={}) => change(s, { action, rev:s.rev, ...p }, db);
+      act("consent", consent(s));
+      act("baseline", {values:baseline});
+      act("allocate");
+      return {s,act};
+    };
+    const start = () => {
+      const {s,act} = arrive();
+      for (let part = 0; part < 5; part++) act("practice", {arm:s.arm, part});
+      assert.equal(s.stage,"task");
+      return {s,act};
+    };
+    const expire = s => { now = s.deadline + 300; tick(s); };
+    const select = (act, id) => {
+      act("visible", {id}); act("open", {id}); act("confirm", {id}); act("plan",{value:"A"});
+    };
+    {
+      const {s,act} = arrive();
+      const original=s.arm;
+      act("practice", {arm:s.arm === "GAME" ? "SCENARIO" : "GAME", part:0});
+      assert.equal(s.reason,"错组");
+      assert.equal(s.arm,original);
+      assert.notEqual(s.actual,original);
+      assert.equal(s.missing,"未呈现");
+      assert.equal(s.stage,"ended");
+      assert(s.locked);
+    }
+    {
+      const {s,act} = start();
+      act("ready");
+      const a=activity(0,0);
+      act("visible",{id:a}); act("open",{id:a});
+      expire(s);
+      assert.equal(s.eventIndex,1);
+      assert.equal(view(s).previousStatus,"到时");
+      assert.equal(s.cards.length,0);
+      assert.equal(s.deadline,null);
+      act("ready");
+      assert.throws(() => act("finish", {eventIndex:0}));
+      assert.throws(() => act("visible", {id:a}));
+      const b=activity(1,2);
+      select(act,b);
+      act("step",{step:0, answer:answers[b][0][0]});
+      expire(s);
+      assert.equal(s.eventIndex,2);
+      assert.equal(s.cards.length,1);
+      assert(s.cards[0].text.includes("活动未完成"));
+      assert(!s.cards[0].text.includes(studyEvent(1).options[2].outcome_text));
+      act("ready");
+      const c=activity(2,3);
+      select(act,c);
+      for (let step=0; step<3; step++){if(step===2){act("feedback");act("adapt",{value:"X"})}act("step",{step,answer:answers[c][step][0]});}
+      expire(s);
+      assert.equal(s.stage,"review");
+      assert.equal(s.cards.length,2);
+      assert(s.cards[1].text.includes("未记录结果展示"));
+      assert(!s.cards[1].text.includes(labs[c].routes.AX.result));
+      assert.equal(s.taskStatus,"中断");
+      assert.equal(s.rounds[2].status,"完成");
+      assert(s.rounds.every(r => r.activeMs === 1000*cfg.timing_demo_only_seconds.task));
+      act("ready"); expire(s);
+      assert.equal(s.stage,"reflection");
+      assert(!view(s).cards && !view(s).answers);
+      act("ready"); act("draft",{text:sample});
+      assert.throws(() => act("judge",{value:"不愿回答"}));
+      expire(s);
+      assert.equal(s.stage,"judgment");
+      assert.equal(s.text,sample);
+      act("submit",{text:"不可覆盖"}); // idempotent after lock
+      assert.equal(s.text,sample);
+      assert.throws(() => act("draft",{text:"不可覆盖"}));
+      assert.throws(() => act("judge",{value:"不愿回答"}));
+      for (const card of s.cards) {
+        act("cardShown"); act("judge",{value:"不愿回答"});
+        assert(card.jShown && card.judged);
+      }
+      assert.equal(s.stage,"experience");
+      act("exit");
+      assert.equal(s.text,sample);
+    }
+    {
+      const {s,act}=start();
+      for (let i=0; i<3; i++) { act("ready"); act("finish"); }
+      assert.equal(s.cards.length,0);
+      act("ready"); act("write"); act("ready"); expire(s);
+      assert.equal(s.stage,"experience");
+      assert.equal(s.missing,"到时空白");
+      assert(s.logs.some(e => e.event_type === "no_cards"));
+    }
+    for (let i=0; i<3; i++) {
+      const {s,act}=start();
+      for (let j=0; j<i; j++) { act("ready"); act("finish"); }
+      act("ready");
+      select(act,activity(i,0));
+      act("exit");
+      assert.equal(s.stage,"ended");
+      assert.equal(s.missing,"退出");
+      assert.equal(s.cards.length,1);
+      assert.equal(s.cards[0].actor,"none");
+      assert.equal(s.rounds.length,i+1);
+    }
+    // Explicit refusal differs from an empty response.
+    const {s,act}=start();
+    for(let i=0;i<3;i++){act("ready");act("finish");}
+    act("ready");act("write");act("ready");act("submit",{skip:true,text:""});
+    assert.equal(s.missing,"拒答");
+    assert.equal(s.stage,"experience");
+    stats.edgeCases="PASS";
+  } finally {
+    Date.now = realNow;
+    db.close();
+  }
+}
+
+async function serve(single, run) {
+  const port = 14736;
+  const base = "http://127.0.0.1:" + port;
+  const child = spawn(process.execPath, [fileURLToPath(new URL("server.mjs", import.meta.url))], {
+    env: {...process.env, LOCALAPPDATA:root, S2_TEST:"1", S2_SINGLE:single?"1":"0", S2_PORT:String(port)},
+    stdio:["ignore","pipe","inherit"], windowsHide:true,
+  });
+  const closed = once(child,"close");
+  try {
+    const line = await Promise.race([
+      once(child.stdout,"data").then(([buf]) => String(buf)),
+      closed.then(() => { throw Error("合成测试服务未启动"); }),
+    ]);
+    const {dir,build} = JSON.parse(line);
+    assert(dir.startsWith(root) && dir.includes("test-v4-"));
+    const keys = JSON.parse(readFileSync(join(dir,"keys.json")));
+    const api = async (path, body={}, token="", fail=false) => {
+      const response = await fetch(base + "/" + path, {
+        method:"POST", headers:{"Content-Type":"application/json",authorization:token},
+        body:JSON.stringify(body), signal:AbortSignal.timeout(8000),
+      });
+      assert.equal(response.ok,!fail, path+" "+body.action+" "+response.status);
+      return response.json();
+    };
+    const session = async () => {
+      let state = await api("new");
+      let token = state.token;
+      return {
+        get state(){return state;},
+        get token(){return token;},
+        async act(action,p={},fail=false) {
+          const next = await api("in",{action,rev:state.rev,...p},token,fail);
+          if (!fail) state=next;
+          return next;
+        },
+        async refresh(){ state=await api("state",{},token); },
+        async recover(){
+          const old=token;
+          state=await api("recover",{id:state.id},keys.host);
+          token=state.token;
+          assert.notEqual(old,token);
+          await api("state",{},old,true);
+        },
+        async prepare(){
+          await this.act("consent",consent(state));
+          await this.act("baseline",{values:baseline});
+        },
+        async practice(){
+          for (let part=0; part<5; part++) await this.act("practice",{part,arm:state.arm});
+        },
+      };
+    };
+    const info = await api("status");
+    assert.equal(info.build,build);
+    assert.equal(info.version,4);
+    assert.equal(info.single,single);
+    assert.equal(info.source,"SYNTHETIC");
+    assert(info.available);
+    const pub=await api("config");
+    assert.deepEqual(pub.tasks,cfg.tasks);
+    assert(!pub.answers && !pub.tools);
+    for (const file of ["/","/scene.js","/stations.js","/stations.css","/ark.css"]) {
+      const r = await fetch(base+file);
+      assert(r.ok && (await r.text()).length);
+    }
+    assert.equal((await fetch(base+"/answers.json")).ok,false);
+    await run({session,api,dir,keys,build});
+  } finally {
+    child.kill();
+    await closed;
+  }
+}
+
+async function kiosk({session,api,keys}) {
+  const p=await session();
+  await api("new",{},"",true);
+  await api("recover",{},p.token,true);
+  await p.prepare();
+  await api("halt",{halt:true},keys.host,true);
+  await api("halt",{halt:true},keys.coordinator);
+  await p.act("allocate",{},true);
+  await api("halt",{halt:false},keys.coordinator);
+  await p.act("allocate");
+  await p.practice();
+  const control = op => api("control",{op,id:p.state.id,note:"SYNTHETIC 合成测试"},keys.host);
+  await p.act("ready");
+  await p.act("finish");
+  await p.act("ready");
+  const deadline=p.state.deadline;
+  const id=activity(1,0);
+  await p.act("visible",{id});await p.act("open",{id});await p.act("confirm",{id});
+  await p.act("plan",{value:"A"});
+  await p.act("step",{step:0,answer:answers[id][0][0]});
+  await control("pause");await p.refresh();
+  assert(p.state.paused && !p.state.answers);
+  await p.act("finish",{},true);
+  await control("resume");await control("fault");await control("help");
+  await p.recover();
+  assert(p.state.deadline>=deadline && p.state.budget===0 && p.state.eventIndex===1);
+  assert.deepEqual(p.state.answers,[answers[id][0][0]]);
+  await control("stop");await p.refresh();
+  assert.equal(p.state.stage,"ended");
+  assert.equal(p.state.reason,"主持人停止");
+  const second=await session();
+  assert.notEqual(second.state.id,p.state.id);
+  assert.equal(second.state.cardCount,0);
+  assert(!second.state.arm && !second.state.answers);
+  await second.act("consent",{...consent(second.state),agree:false});
+  assert.equal(second.state.reason,"不同意");
+  const before=await session();
+  await before.act("exit");
+  const excluded=await session();
+  await excluded.act("consent",{...consent(excluded.state),prior:"yes"});
+  for(const answer of ["skip","1"]) {
+    const third=await session();
+    await third.act("consent",consent(third.state));
+    await third.act("baseline",{values:Array(30).fill(answer)});
+    assert.equal(third.state.stage,"ended");
+    assert(!third.state.arm);
+  }
+  assert.equal((await api("overview",{},keys.host)).allocated,1);
+  assert((await api("status")).available);
+  const ex = await api("export",{},keys.keeper);
+  const meta=JSON.parse(readFileSync(join(ex.out,"manifest.json")));
+  assert.deepEqual(meta.screening,{declined:1,ineligible:1,exitedBeforeConsent:1});
+  for (const file of meta.files) {
+    const text=readFileSync(join(ex.out,file.name),"utf8");
+    for (const q of [second,before,excluded]) assert(!text.includes(q.state.id));
+  }
+  stats.kiosk="PASS";
+}
+
+async function cohort({session,api,keys,build,dir}) {
+  const group = await Promise.all(Array.from({length:20},()=>session()));
+  await Promise.all(group.map(async p=>{
+    await p.prepare();
+    await p.act("ready",{},true);
+    await Promise.all([p.act("allocate"),p.act("allocate")]);
+  }));
+  const controls=group.filter(p=>p.state.arm==="SCENARIO");
+  assert.equal(controls.length,10);
+  const extra=await session();
+  await extra.prepare();
+  await extra.act("allocate",{},true);
+  await extra.act("exit");
+  const counts={GAME:0,SCENARIO:0};
+  const byArm={GAME:new Set(),SCENARIO:new Set()};
+  for (const p of group) {
+    const arm=p.state.arm;
+    const j=counts[arm]++;
+    await p.practice();
+    for(let i=0; i<3; i++) {
+      const id=activity(i,(j+i)%4);
+      const opts=studyEvent(i).options;
+      byArm[arm].add(id);
+      assert.equal(p.state.eventIndex,i);
+      assert.equal(p.state.budget,1);
+      assert.deepEqual(p.state.seen,[]);
+      assert.deepEqual(p.state.answers,[]);
+      assert(!p.state.deadline && !p.state.chosen && !p.state.open);
+      await p.act("ready",{eventIndex:i});
+      await p.act("open",{id},true);
+      for (const o of opts) await p.act("visible",{id:o.activity_id});
+      const preview=activity(i,(j+i+1)%4);
+      await p.act("open",{id:preview}); await p.act("back");
+      await p.act("approached",{id},arm!=="GAME");
+      await p.act("open",{id});
+      assert.deepEqual(p.state.visited,[preview,id]);
+      await p.act("compare");
+      for(const plan of ["A","B"]) await p.act("inspect_material",{id,plan});
+      assert.equal(p.state.budget,1);assert(!p.state.plan&&!p.state.chosen);
+      if(i>0){
+        assert.equal(p.state.voyage.length,i);
+        await p.act("archive",{id:p.state.voyage[0].activity_id});
+      }
+      await p.act("confirm",{id}); await p.act("confirm",{id});
+      assert.equal(p.state.budget,0);
+      await p.act("confirm",{id:preview},true);
+      await p.act("inspect_material",{id,plan:"A"},true);
+      await p.act("display",{},true);
+      await p.act("step",{step:0,answer:"wrong"},true);
+      await p.act("plan",{value:"M"},true);
+      await p.act("adapt",{value:"X"},true);
+      const plan=j%2?"B":"A",change=j%3?"Y":"X";
+      await p.act("plan",{value:plan});
+      await p.act("plan",{value:plan},true);
+      await p.act("step",{step:0,answer:"wrong"},arm!=="GAME");
+      assert.equal(p.state.step,0);
+      assert.deepEqual(p.state.answers,[]);
+      for(let step=0;step<3;step++){
+        if(step===2){
+          await p.act("adapt",{value:change},true);
+          await p.act("feedback");
+          await p.act("step",{step,answer:"x"},true);
+          await p.act("adapt",{value:change});
+        }
+        const row=labs[id].routes[plan+change].steps[step].valid;
+        const answer=arm==="GAME" && j>=4 ? row.at(-1) : row[0];
+        if (arm==="SCENARIO" && row.length>1)
+          await p.act("step",{step,answer:row[1]},true);
+        await p.act("step",{step,answer});
+        assert.equal(p.state.step,step+1);
+        assert.equal(p.state.answers[step],answer);
+        await p.act("step",{step,answer},true);
+      }
+      await p.act("display"); await p.act("finish",{eventIndex:i});
+    }
+    assert.equal(p.state.stage,"review");
+    assert.equal(p.state.cards.length,3);
+    assert(p.state.cards.every((card,i) =>
+      card.event_id === studyEvent(i).event_id &&
+      card.actor === (arm==="GAME"?"participant":"system") &&
+      card.text.includes(arm==="GAME"?"你完成了":"系统展示了") &&
+      card.text.includes(labs[card.activity_id].routes[(j%2?"B":"A")+(j%3?"Y":"X")].result)));
+    await p.act("ready");
+    assert(p.state.cards.every(e=>!e.shown));
+    await p.act("reviewVisible",{id:"wrong"},true);
+    const first=p.state.cards[0].id;
+    await p.act("reviewVisible",{id:first});
+    assert(p.state.cards[0].shown&&!p.state.cards[1].shown);
+    await p.act("reviewVisible",{id:first});
+    for(const e of p.state.cards.slice(1))await p.act("reviewVisible",{id:e.id});
+    await p.act("write");
+    assert(!p.state.cards && !p.state.answers);
+    await p.act("ready"); await p.act("draft",{text:sample}); await p.refresh();
+    assert.equal(p.state.draft,sample);
+    await p.act("submit",{text:sample});
+    await p.act("submit",{text:"不应覆盖"});
+    for(let i=0;i<3;i++){
+      assert.equal(p.state.stage,"judgment");
+      await p.act("cardShown"); await p.act("judge",{value:"仍不确定",reason:"SYNTHETIC"});
+    }
+    await p.act("experience",{values:Array(10).fill("跳过")});
+    await p.act("end");
+    assert.equal(p.state.stage,"ended");
+    assert(!p.state.card && !p.state.arm);
+  }
+  assert(byArm.GAME.size===12 && byArm.SCENARIO.size===12);
+  const info=await api("overview",{},keys.host);
+  assert(info.completed===20 && info.allocated===20 && info.locked===20);
+  for(const token of [keys.host,keys.coordinator,group[0].token,""]) {
+    await api("export",{},token,true);
+    await api("texts",{},token,true);
+    await api("backup",{},token,true);
+  }
+  const exp=await api("export",{},keys.keeper);
+  const texts=await api("texts",{},keys.keeper);
+  assert.equal(texts.length,20);
+  assert(texts.every(t=>t.text===sample));
+  await api("blind",{review:false,rows:texts},keys.keeper,true);
+  const blind=await api("blind",{review:true,rows:texts},keys.keeper);
+  const manifest=JSON.parse(readFileSync(join(exp.out,"manifest.json")));
+  assert.equal(manifest.build,build);
+  assert.equal(manifest.files.filter(f=>f.name.endsWith(".csv")&&!f.name.startsWith("受限/")).length,16);
+  for(const item of manifest.files) {
+    const bytes=readFileSync(join(exp.out,item.name));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"),item.sha256);
+  }
+  const backup=await api("backup",{},keys.keeper);
+  const restored=join(dir,"restored-"+randomUUID()+".sqlite");
+  copyFileSync(backup.out,restored);
+  const db=new DatabaseSync(restored,{readOnly:true});
+  try {
+    assert.equal(db.prepare("pragma integrity_check").get().integrity_check,"ok");
+    const slots=db.prepare("SELECT arm, person FROM slots ORDER BY k").all();
+    assert.equal(new Set(slots.map(x=>x.person)).size,20);
+    for(let i=0;i<20;i+=4)
+      assert.equal(slots.slice(i,i+4).filter(x=>x.arm==="GAME").length,2);
+    const rows=db.prepare("SELECT data FROM sessions").all().map(r=>JSON.parse(r.data));
+    for(const s of rows) {
+      const audit=db.prepare("SELECT data FROM audit WHERE id=? ORDER BY seq").all(s.id);
+      assert.deepEqual(audit.map(r=>JSON.parse(r.data)),s.logs);
+      if(!s.arm) continue;
+      assert.equal(s.taskStatus,"完成");
+      assert(s.rounds.length===3 && s.rounds.every(r=>r.displayed && r.completedSteps===3));
+      assert.equal(s.logs.filter(e=>e.event_type==="available").length,12);
+      assert.equal(s.logs.filter(e=>e.event_type==="locked").length,1);
+      for(const c of s.cards) {
+        assert.equal(committed(s,c.activity_id).length,1);
+        const facts=c.seq.map(seq=>s.logs[seq-1]);
+        assert.deepEqual(facts.map(e=>e.event_type),["confirm","plan","step","step","feedback","adapt","step","complete","display"]);
+        assert(facts.every(e=>e.event_id===c.event_id&&e.activity_id===c.activity_id));
+        assert(facts.filter(e=>["step","complete"].includes(e.event_type)).every(e=>e.executor===c.actor));
+        assert(facts.filter(e=>["confirm","plan","adapt"].includes(e.event_type)).every(e=>e.executor==="participant"));
+        assert(facts.every(e=>e.attempt_id===facts[0].attempt_id));
+        assert.equal(facts[0].budget_before,1);
+        assert.equal(facts[0].budget_after,0);
+      }
+    }
+  } finally {db.close();}
+  Object.assign(stats,{cohort:"PASS",build,counts,pathsPerArm:12,
+    completeSessions:20,episodeCards:60,full:exp.out,blind:blind.out});
+}
+function releaseRejection() {
+  // Reject malformed or absent authorisations. No signed off fixture and no
+  // call to the formal server. --check-release always exits before opening DB.
+  const script = fileURLToPath(new URL("server.mjs", import.meta.url));
+  const reject = (overrides, expected) => {
+    const res = spawnSync(process.execPath,[script,"--check-release"],{
+      env:{ ...process.env, S2_TEST:"0", S2_PORT:"4325",...overrides },
+      windowsHide:true, encoding:"utf8", timeout:5000,
+    });
+    assert.equal(res.status,1);
+    assert.match(res.stderr,expected);
+    assert(!existsSync(join(root,"data")) && !existsSync(join(root,"deployment-lock.json")));
+  };
+  reject({},/4325/);
+  reject({S2_RELEASE:root,S2_TEST:"1"},/禁止测试/);
+  reject({S2_RELEASE:root,S2_PORT:"4324"},/4325/);
+  reject({S2_RELEASE:fileURLToPath(new URL(".",import.meta.url))},/项目外/);
+  reject({S2_RELEASE:root},/ENOENT/);
+  writeFileSync(join(root,"release.json"),'{"source":"SYNTHETIC"}');
+  reject({S2_RELEASE:root},/阶段与来源/);
+  writeFileSync(join(root,"release.json"),JSON.stringify({
+    source:"AUTHORIZED", study:"HCII1103", stage:"S2", teamAttestation:false,
+  }));
+  reject({S2_RELEASE:root},/teamAttestation/);
+  stats.releaseRejection="PASS";
+}
+edgeCases();
+releaseRejection();
+if (!process.argv.includes("--unit")) {
+  await serve(true,kiosk);
+  await serve(false,cohort);
+}
+console.log(JSON.stringify(stats,null,2));

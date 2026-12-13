@@ -1,0 +1,380 @@
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { createHash, randomUUID } from "node:crypto";
+import { labs, cfg, rules, release, times, shuffle, check, iso } from "./engine.mjs";
+const headers = fileURLToPath(new URL("headers", import.meta.url)),
+  src = cfg.source_status;
+// Freeze field order and destinations together with the running application.
+// Never re-read a modified CSV during an active session or a later export.
+const schema = [];
+for (const folder of readdirSync(headers, {withFileTypes:true}).filter(d=>d.isDirectory())) {
+  for (const file of readdirSync(headers + "/" + folder.name).filter(f=>f.endsWith(".csv"))) {
+    const name = folder.name + "/" + file;
+    const line = readFileSync(headers + "/" + name, "utf8").replace(/^\uFEFF/,"").trim();
+    check(line.startsWith("来源,") && !/[\r\n]/.test(line));
+    schema.push([name, file.slice(0,-4), line]);
+  }
+}
+check(schema.length === 16 && new Set(schema.map(([,key]) => key)).size === 16);
+schema.sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
+export const schemaHash = createHash("sha256").update(JSON.stringify(schema)).digest("hex");
+// Convert the UI's descriptive labels to the codes in 表结构.py and 研究工具.py.
+const judgments = {
+  比较符合我: "符合",
+  取决于情境: "情境",
+  仍不确定: "不确定",
+  不代表我的兴趣: "不代表",
+  不愿回答: "拒答",
+};
+const events = {
+  available: "opportunity_available",
+  visible: "opportunity_visible",
+  approached: "opportunity_approached",
+  open: "opportunity_opened",
+  confirm: "activity_committed",
+  plan: "strategy_selected", adapt:"adjustment_selected", feedback:"feedback_displayed",
+  step: "activity_step",
+  complete: "activity_completed",
+  display: "outcome_displayed",
+  finish: "event_finished",
+  judge: "review_judgment",
+  help: "assistance_provided",
+  pause: "interruption",
+};
+function eventType(e, s) {
+  if (e.event_type === "locked") return s.missing ? "reflection_missing" : "reflection_submitted";
+  if (e.event_type === "ready") {
+    return { task: "event_started", review: "review_started", reflection: "writing_started" }[e.stage];
+  }
+  return events[e.event_type] || e.event_type;
+}
+function visitStatus(s) {
+  if (s.done) return "完成";
+  if (s.reason === "退出") return "退出";
+  if (!s.actual) return "未启动";
+  return "中断";
+}
+function writingStatus(s) {
+  if (!s.missing) return "已交";
+  return s.missing === "到时空白" ? "空白" : s.missing;
+}
+function textLength(text) {
+  // Match Python's NFC + isspace() without counting CSV formula protection.
+  return [...text.normalize("NFC").replace(/[\p{White_Space}\u001c-\u001f]/gu, "")].length;
+}
+const cell = (v) => {
+  let t = String(v ?? "");
+  return (
+    '"' + (/^\s*[=+@-]/.test(t) ? "'" : "") + t.replaceAll('"', '""') + '"'
+  );
+};
+export function exportAll(dir, list, p, blind, build) {
+  check(src === (release ? "AUTHORIZED" : "SYNTHETIC") && list.every((s) =>
+    s.source === src && s.build === build && s.config === cfg.config_version && s.protocol === rules.protocol,
+  ));
+  const out = dir + "/" + src + "-" + (blind ? "blind" : "full") + "-" +
+    Date.now() + "-" + randomUUID().slice(0, 8);
+  const staging = out + ".partial";
+  const files = [];
+  const put = (name, body, rows) => {
+    mkdirSync(staging + "/" + name.slice(0, name.lastIndexOf("/")), {
+      recursive: true,
+    });
+    writeFileSync(staging + "/" + name, body, { flag: "wx" });
+    files.push({
+      name,
+      rows,
+      sha256: createHash("sha256").update(body).digest("hex"),
+    });
+  };
+  const csv = (name, h, rows) => {
+    check(rows.every((r) => r.length === h.split(",").length - 1));
+    put(
+      name,
+      "\uFEFF" +
+        h +
+        "\r\n" +
+        rows.map((r) => [src, ...r].map(cell).join(",") + "\r\n").join(""),
+      rows.length,
+    );
+  };
+  if (blind) {
+    check(
+      p.review === true &&
+        Array.isArray(p.rows) &&
+        p.rows.length &&
+        new Set(p.rows.map((r) => r.id)).size === p.rows.length,
+    );
+    let rows = p.rows.map((r) => {
+      check(list.some((s) => s.textId === r.id && !s.missing && s.locked) &&
+        typeof r.text === "string" && r.text.trim() &&
+        !/@|1[3-9]\d{9}|GAME|SCENARIO|\d{17}[\dX]/i.test(r.text));
+      return [r.id, r.text];
+    });
+    for (let code of ["甲", "乙"])
+      csv(code + "/盲评.csv", "来源,文本号,正文", shuffle([...rows]));
+    put(
+      "保管人/复核.json",
+      JSON.stringify({ time: iso(Date.now()), source: src, operator: "keeper", build, review: true, files }, null, 2),
+      1,
+    );
+    renameSync(staging, out);
+    return { out };
+  }
+  const tables = {},
+    add = (k, ...r) => (tables[k] ??= []).push(r),
+    stats = {};
+  const cutoff = rules.snapshot ? Date.parse(rules.snapshot) : Infinity;
+  // No consent previews or individually identifiable declined visits belong
+  // in the research tables, restricted transcripts, or individual log exports.
+  const screening = {
+    declined: list.filter(s => s.agree === false).length,
+    ineligible: list.filter(s => s.agree && s.eligible === false).length,
+    exitedBeforeConsent: list.filter(s => s.agree === undefined && s.stage === "ended").length,
+  };
+  list = list.filter(s => s.agree && s.eligible)
+    .sort((a, b) => (a.slot ?? Infinity) - (b.slot ?? Infinity));
+  for (let s of list) {
+    let { id, person, arm, baseline, logs } = s,
+      sec = (k) =>
+        k === "task"
+          ? s.taskStatus && s.rounds.some((r) => r.activeMs !== null)
+            ? Math.round(s.rounds.reduce((sum, r) => sum + (r.activeMs || 0), 0) / 1000)
+            : ""
+          : s[k + "End"] && s[k + "Start"]
+          ? Math.max(
+              0,
+              Math.round((s[k + "End"] - s[k + "Start"] - (s[k + "Pause"] || 0)) / 1000),
+            )
+          : "",
+      v = cfg.interest_measure.instrument_version;
+    if (baseline) {
+      baseline.forEach((x, i) =>
+        add(
+          "量表反应",
+          person,
+          v,
+          "Q" + String(i + 1).padStart(2, "0"),
+          x === "skip" ? "" : Number(x) - 1,
+          x === "skip" ? "跳过" : "",
+          s.baseTime,
+        ),
+      );
+      add("六维计分", person, v, ...(s.scores || Array(6).fill("")),
+        s.scores ? (release ? rules.score : "仅合成演练，不作研究结果") : s.reason);
+    }
+    add(
+      "同意记录",
+      person,
+      s.consentTime,
+      rules.consent,
+      s.eligible,
+      s.prior,
+      s.agree,
+      s.quote,
+      s.contact,
+      s.credential,
+      (release ? release.materials : s.materials)?.[19],
+      (release ? release.materials : s.materials)?.[20],
+    );
+    const unfinished = s.rounds.filter((r) => r.status !== "完成" || !r.displayed)
+      .map((r) => r.event_id + " " + (r.status !== "完成" ? r.status : "未记录结果展示"));
+    const reason = [s.reason, s.missing !== s.reason && s.missing, ...unfinished]
+      .filter(Boolean).join("，");
+    const exception = reason ? "X" + id.slice(1) : "";
+    if (exception)
+      add(
+        "缺失与异常",
+        exception,
+        id,
+        logs.at(-1)?.time,
+        s.exitStage || (s.missing ? "reflection" : "task"),
+        s.reason ? "流程" : s.missing ? "写作" : "任务",
+        reason,
+        "留存",
+        "待复核",
+        rules.protocol,
+        "",
+        "",
+      );
+    if (!arm) continue;
+    add(
+      "分配导出",
+      person,
+      "S2",
+      s.slot,
+      Math.ceil(s.slot / 4),
+      arm,
+      s.allocated,
+      rules.protocol,
+    );
+    add(
+      "正式场次",
+      person,
+      id,
+      "S2",
+      rules.protocol,
+      s.build,
+      cfg.config_version,
+      s.actual || "未启动",
+      visitStatus(s),
+      "是",
+      "是",
+      "是",
+      sec("task"),
+      sec("review"),
+      sec("reflection"),
+      s.done ? "已读" : "未完成",
+      logs.at(-1)?.time,
+      reason || (s.stage !== "ended" ? "截取时仍在进行" : ""),
+    );
+    add(
+      "完成核对",
+      id,
+      "S2",
+      "完成",
+      "完成",
+      s.taskStatus === "完成" ? "完成" : "缺失",
+      s.reviewEnd && s.exitStage !== "review" ? "完成" : "缺失",
+      s.locked && !s.missing ? "完成" : s.missing === "拒答" ? "跳过" : "缺失",
+      !s.cards.length ? "不适用" : s.index === s.cards.length ? "完成" : "缺失",
+      s.experience ? "完成" : "缺失",
+      s.done ? "完成" : "缺失",
+      "不适用",
+      exception,
+      "",
+      "",
+    );
+    for (let e of logs) {
+      add(
+        "交互日志",
+        id,
+        e.seq,
+        e.t_ms,
+        "S2",
+        release ? "S2" : "demo",
+        cfg.study_id,
+        arm,
+        s.build,
+        cfg.config_version,
+        e.event_id,
+        e.activity_id,
+        eventType(e, s),
+        s.cards.find((c) => c.seq.includes(e.seq) || c.id === e.detail)?.id,
+        e.budget_before,
+        e.budget_after,
+        e.outcome_id,
+        e.state_version,
+        e.executor,
+        e.attempt_id,
+        Number(e.result_displayed),
+      );
+      if (["fault", "help", "pause", "resume", "stop", "recover"].includes(e.event_type))
+        add(
+          "现场观察",
+          id,
+          e.time,
+          e.seq,
+          "S2",
+          e.stage,
+          e.event_type,
+          e.detail,
+          "",
+          "",
+          "",
+          "",
+        );
+    }
+    if (s.locked) {
+      add(
+        "反思索引",
+        person,
+        id,
+        s.textId,
+        rules.prompt,
+        writingStatus(s),
+        s.missing ? "" : s.textId,
+        s.missing ? "" : textLength(s.text),
+        s.locked,
+        s.missing,
+      );
+      if (!s.missing) add("原文工作表", s.textId, s.text);
+    }
+    s.cards.forEach((c, i) => {
+      add(
+        "经历判断",
+        id,
+        c.id,
+        i + 1,
+        c.seq[0],
+        c.seq.at(-1),
+        c.actor,
+        "card-4-branch",
+        c.seq.join("|"),
+        c.jShown,
+        c.judged,
+        judgments[c.value] || (c.jShown ? "空白" : "未呈现"),
+        c.reason ? c.id : "",
+      );
+      add("卡片与理由", id, c.id, c.text, c.reason);
+    });
+    if (s.experience) {
+      add("体验评价", id, ...s.experience.map((v, i) =>
+        v === "跳过" && i !== 6 ? "NA" : v,
+      ));
+    }
+    if (Date.parse(s.allocated) <= cutoff) {
+      let a = (stats[arm] ??= { 分配: 0, 启动: 0, 完成: 0, 缺失: 0, 待写作: 0, 已交: 0, 锁分: null });
+      a.分配++;
+      if (s.tutorialStart <= cutoff) a.启动++;
+      if (s.done && Date.parse(s.endTime) <= cutoff) a.完成++;
+      if (!s.locked || Date.parse(s.locked) > cutoff) a.待写作++;
+      else if (s.missing) a.缺失++;
+      else a.已交++;
+    }
+  }
+  for (const [name,key,h] of schema) csv(name,h,tables[key] || []);
+  csv(
+    "受限/同意记录.csv",
+    "来源,人码,时间,版本,资格,既往接触,主同意,引用,复联," +
+      (release ? "电子凭据" : "演练凭据") + ",说明人,说明版本",
+    tables.同意记录 || [],
+  );
+  csv(
+    "受限/卡片与理由.csv",
+    "来源,会话码,经历码,正文,理由",
+    tables.卡片与理由 || [],
+  );
+  put(
+    "受限/日志.json",
+    JSON.stringify(list.map((s) => ({
+      source: src, id: s.id, rounds: s.rounds, logs: s.logs,
+    }))),
+    list.length,
+  );
+  const manifest = {
+    source: src,
+    stage: "S2",
+    time: iso(Date.now()),
+    operator: "keeper",
+    range: release ? "all authorized sessions at export time" : "all synthetic sessions at export time",
+    statsCutoff: rules.snapshot || "export time",
+    statsNote: "锁分由两名人工盲评者与裁决员另行登记。平台未接入评分表，锁分数未知。",
+    build,
+    config: cfg.config_version,
+    tasks: cfg.tasks,
+    activityBranches:labs,
+    timingSeconds: times,
+    releaseSha256: release?.hash,
+    programSha256: release?.program,
+    schemaSha256: schemaHash,
+    screening,
+    measurementNote: "任务秒是各事件有效时长之和，逐次开始至结束，扣除暂停。仅为已确认的活动生成事实卡。完成不代表结果已呈现，见受限日志 rounds.displayed。",
+    rules,
+    stats,
+    files,
+  };
+  writeFileSync(staging + "/manifest.json", JSON.stringify(manifest, null, 2));
+  renameSync(staging, out);
+  return { out, stats };
+}

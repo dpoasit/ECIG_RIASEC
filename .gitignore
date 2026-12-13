@@ -14,3 +14,20 @@ deliverable-windows/
 
 study2/private/
 study2/v2/private/
+
+# Study 2 records, local keys and machine-specific deployment material
+HCII1103-Study2-*/
+*.sqlite*
+*.db
+*.db-wal
+*.db-shm
+keys.json
+release-*.path
+deployment-lock.json
+study2/**/private/
+study2/**/data/
+study2/**/exports/
+study2/**/backups/
+study2/**/release.json
+study2/v4/**/*.csv
+!study2/v4/headers/**/*.csv

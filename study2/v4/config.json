@@ -1,0 +1,309 @@
+{
+  "source_status": "SYNTHETIC",
+  "candidate_only": true,
+  "stage": "S2",
+  "study_id": "HCII1103",
+  "config_version": "S2-SYN-v4.0.1",
+  "formal_mode_enabled": false,
+  "purpose": "方案 A · 三段相连事件。选择策略，依据反馈修订，比较发现与实施的完整形式。仅用于合成演练，时限与工作活动语义待核。",
+  "workflow": [
+    "01_CONSENT",
+    "02_BASELINE",
+    "ALLOCATE",
+    "03_TUTORIAL",
+    "TASK",
+    "04_REVIEW",
+    "05_REFLECTION",
+    "06_EPISODE_JUDGMENT",
+    "07_EXPERIENCE",
+    "08_DEBRIEF"
+  ],
+  "allocation": {
+    "method": "randomized_permuted_blocks",
+    "ratio": {
+      "GAME": 1,
+      "SCENARIO": 1
+    },
+    "block_size": 4,
+    "synthetic_cap": 20
+  },
+  "timing_demo_only_seconds": {
+    "task": 360,
+    "review": 240,
+    "reflection": 480
+  },
+  "intended_study_reflection_seconds_pending_confirmation": 480,
+  "interest_measure": {
+    "instrument_version": "M30-ZH-REVIEW-01",
+    "input": "中文内部核对稿，30题，五级原码，未核准计分",
+    "feedback_stage": "04_REVIEW",
+    "fixed_dimension_order": [
+      "R",
+      "I",
+      "A",
+      "S",
+      "E",
+      "C"
+    ]
+  },
+  "arms": {
+    "GAME": {
+      "discovery": "continuous_space",
+      "completion_executor": "participant",
+      "process": "本人操作完成步骤"
+    },
+    "SCENARIO": {
+      "discovery": "active_hotspots",
+      "completion_executor": "system",
+      "process": "学生选择活动、策略和调整，观察系统按选择实施"
+    }
+  },
+  "sources": [
+    "1103.pdf pp.1–2",
+    "research/05_原型验收/活动与等内容核验.md §1–3",
+    "D03、D23、D32、D38，三段各四项为候选实现",
+    "2026-12-13 · 玩法复核。每项两种初始方案和两种修订。"
+  ],
+  "tasks": [
+    {
+      "event_id": "power",
+      "place": "供能舱",
+      "title": "修复供能",
+      "shared_goal": "晨雾还没有散，方舟的主灯忽明忽暗。要赶上今天的航程，先让供能稳定下来。",
+      "departure": "船上的灯重新亮了。码头送来一条加急消息。",
+      "time": "05:40",
+      "initial_state": "UNSTABLE",
+      "initial_budget": 1,
+      "view_cost": 0,
+      "commit_cost": 1,
+      "one_committed_activity": true,
+      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。",
+      "options": [
+        {
+          "activity_id": "K17",
+          "station": "组件台",
+          "title": "调整组件",
+          "clue": "供能舱的双芯盒在闪。台面有两只巡检头和一块校准板。",
+          "goal_contribution": "定位带不动主灯的那一侧，换装合适的光芯并试亮。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "power_K17",
+          "cost": 1,
+          "outcome_text": "主灯稳定，恢复供能。",
+          "branch_source": 0
+        },
+        {
+          "activity_id": "K42",
+          "station": "监测仪",
+          "title": "追查记录",
+          "clue": "监测仪在主灯闪烁前后留下两卷记录，卷轴的时标错开了。",
+          "goal_contribution": "找出异常发生的窗口，再用另一种来源核对该隔离的支路。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "power_K42",
+          "cost": 1,
+          "outcome_text": "主灯稳定，恢复供能。",
+          "branch_source": 0
+        },
+        {
+          "activity_id": "K08",
+          "station": "管路台",
+          "title": "设计旁路",
+          "clue": "主灯的旧管路中间断了。上方是透光窗，下方是反光的检修槽。",
+          "goal_contribution": "沿空出的支架画一段新管路，让供能绕过损坏的位置。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "power_K08",
+          "cost": 1,
+          "outcome_text": "主灯稳定，恢复供能。",
+          "branch_source": 1
+        },
+        {
+          "activity_id": "K31",
+          "station": "核查台",
+          "title": "编排核查",
+          "clue": "旧工单混在两路主灯的复核条里，交接员没能按顺序复查。",
+          "goal_contribution": "清出过期或重复条目，再把需要执行的工作排成核查单。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "power_K31",
+          "cost": 1,
+          "outcome_text": "主灯稳定，恢复供能。",
+          "branch_source": 1
+        }
+      ]
+    },
+    {
+      "event_id": "supply",
+      "place": "物资码头",
+      "title": "接续补给",
+      "shared_goal": "一批补给箱还停在码头，人手和物资却临时减少。想个办法让箱子继续送上船。",
+      "departure": "最后一批箱子上了船。交接塔收到了两份说法不同的记录。",
+      "time": "12:15",
+      "initial_state": "DELAYED",
+      "initial_budget": 1,
+      "view_cost": 0,
+      "commit_cost": 1,
+      "one_committed_activity": true,
+      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。",
+      "options": [
+        {
+          "activity_id": "K25",
+          "station": "阿禾",
+          "title": "辅导接手",
+          "clue": "阿禾第一次独自交接，拿着一张箱签和一份清单，迟迟没把箱子送走。",
+          "goal_contribution": "听听她在哪一步拿不准，用几只真实的货箱做示范，再陪她试一次。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "supply_K25",
+          "cost": 1,
+          "outcome_text": "补给继续交付。",
+          "branch_source": 2
+        },
+        {
+          "activity_id": "K53",
+          "station": "通讯台",
+          "title": "争取支援",
+          "clue": "林舟在邻舱同时调度人手和车辆，货梯里已有几批待运的箱子。",
+          "goal_contribution": "向邻舱争取搬运支援，安排交换条件，并回应林舟对归还的顾虑。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "supply_K53",
+          "cost": 1,
+          "outcome_text": "补给继续交付。",
+          "branch_source": 2
+        },
+        {
+          "activity_id": "K14",
+          "station": "物资架",
+          "title": "重排库存",
+          "clue": "六只补给箱刚入库。有的还在等复检，旧货单却把它们都算了进去。",
+          "goal_contribution": "按箱签核实余量，重新分配能送出的货箱并留下交付凭据。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "supply_K14",
+          "cost": 1,
+          "outcome_text": "补给继续交付。",
+          "branch_source": 1
+        },
+        {
+          "activity_id": "K66",
+          "station": "传送台",
+          "title": "改装工位",
+          "clue": "码头传送台缺了中间两段，台边有空转的滚筒和可用的短带。",
+          "goal_contribution": "搭起两段替代台面，让补给箱经过接口并保持在中线上。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "supply_K66",
+          "cost": 1,
+          "outcome_text": "补给继续交付。",
+          "branch_source": 0
+        }
+      ]
+    },
+    {
+      "event_id": "handover",
+      "place": "交接塔",
+      "title": "完成交接",
+      "shared_goal": "离开港只剩最后一次交接。两侧通道的消息互相矛盾，需要让接班的人知道该怎么走。",
+      "departure": "交接记录送上了驾驶台。方舟驶出港口，灯塔渐渐退到身后。",
+      "time": "18:20",
+      "initial_state": "CONFLICT",
+      "initial_budget": 1,
+      "view_cost": 0,
+      "commit_cost": 1,
+      "one_committed_activity": true,
+      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。",
+      "options": [
+        {
+          "activity_id": "K37",
+          "station": "档案仪",
+          "title": "核验来源",
+          "clue": "两张通道通报结论相反。档案仪还存有转发副本和通行记录。",
+          "goal_contribution": "还原相互冲突的消息，交给接班人一份能区分已证实与待核的记录。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "handover_K37",
+          "cost": 1,
+          "outcome_text": "交接完成，东侧可用，西侧待核。",
+          "branch_source": 0
+        },
+        {
+          "activity_id": "K72",
+          "station": "绘图台",
+          "title": "绘制交接图",
+          "clue": "两条通道的通行状态不同，交接板上只有一张没有标记的底图。",
+          "goal_contribution": "制作通道示意图和状态标记，让接班人辨清目前的路线。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "handover_K72",
+          "cost": 1,
+          "outcome_text": "交接完成，东侧可用，西侧待核。",
+          "branch_source": 1
+        },
+        {
+          "activity_id": "K49",
+          "station": "阿禾",
+          "title": "帮助理解",
+          "clue": "阿禾收到两张不同的通行通知。她指着西侧，问这里到底还能不能走。",
+          "goal_contribution": "弄清阿禾误读了哪句话，带她走一遍暂行路线，再核对她的理解。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "handover_K49",
+          "cost": 1,
+          "outcome_text": "交接完成，东侧可用，西侧待核。",
+          "branch_source": 2
+        },
+        {
+          "activity_id": "K20",
+          "station": "协商桌",
+          "title": "协商优先级",
+          "clue": "导航组在追查西侧的读数，仓储组有几批货要走，两边都想先用东侧。",
+          "goal_contribution": "把两组的要求放到同一张议程上，争取彼此让步，安排交接顺序。",
+          "process_key_points": [
+            "按所选方案操作",
+            "核对过程反馈",
+            "按所选调整交付"
+          ],
+          "outcome_id": "handover_K20",
+          "cost": 1,
+          "outcome_text": "交接完成，东侧可用，西侧待核。",
+          "branch_source": 2
+        }
+      ]
+    }
+  ]
+}

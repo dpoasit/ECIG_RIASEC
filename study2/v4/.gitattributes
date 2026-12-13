@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png -text
+*.csv -text
+evidence/** -text
+# v4.0.1 hashes source bytes, including the final line ending. Do not normalize.
+*.js -text
+*.mjs -text
+*.html -text
+*.css -text
+*.json -text

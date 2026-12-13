@@ -1,0 +1,5 @@
+# The v4 study fingerprint includes the exact Windows checkout of these two assets.
+/public/robot.svg text eol=crlf
+/public/world.svg text eol=crlf
+/00_*.cmd text eol=crlf
+/00_*.html -text

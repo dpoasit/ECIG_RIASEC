@@ -1,0 +1,9 @@
+{
+  "cap": 20,
+  "stop": null,
+  "snapshot": null,
+  "protocol": "v0.6-A-demo-v4",
+  "consent": "01-v0.5",
+  "prompt": "05-v0.5",
+  "score": "M30-ZH-REVIEW-01 内部演练，原码 0–4，六维各 0–20，缺项或全零暂停出分"
+}
