@@ -2,11 +2,11 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 assert(!process.env.S2_RELEASE && !process.env.S2_PREVIEW,'SYNTHETIC only');
-const {fresh,change,cfg,labs,paperDocuments,rehearsalScores}=await import('./engine.mjs');
+const {fresh,change,cfg,labs,paperDocuments,rehearsalScores,activityProfile}=await import('./engine.mjs');
 assert.equal(cfg.source_status,'SYNTHETIC');
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replace(/^\uFEFF/,'');
 const json=o=>JSON.stringify(o).replaceAll('<','\\u003c');
-const {items,choices}=paperDocuments();
+const {items,choices,'04':instructions}=paperDocuments();
 const ratings='453342244343333154521444453235'.split('');
 assert.equal(items[27],'给高中生上课');
 ratings[27]=String(choices.indexOf('不喜欢')+1);
@@ -14,12 +14,21 @@ assert.equal(ratings[27],'2');
 assert.equal(ratings.length,30);
 const scores=rehearsalScores(ratings);
 const book={GAME:{},SCENARIO:{}};
-for(const [eventIndex,task] of cfg.tasks.entries()){
- for(const {activity_id:id} of task.options){
-  for(const arm of Object.keys(book)){
-   const state=Object.assign(fresh(),{stage:'task',arm,eventIndex});
+const standard=['K42','K25','K49'];
+const routes=cfg.tasks.map(t=>t.options.map(o=>o.activity_id));
+assert.equal(new Set(routes.flat()).size,12);
+for(const replacement of ['',...routes.flat()]){
+ const ids=routes.map((group,i)=>group.includes(replacement)?replacement:standard[i]);
+ for(const arm of Object.keys(book)){
+  const state=Object.assign(fresh(),{stage:'task',arm,ratings,scores,baseline:ratings});
+  for(const [eventIndex,id] of ids.entries()){
+   assert.equal(state.eventIndex,eventIndex);
    const act=(action,p={})=>change(state,{action,rev:state.rev,eventIndex,...p});
-   act('ready');act('visible',{id});
+   act('ready');
+   for(const item of routes[eventIndex])act('visible',{id:item});
+   const alternative=routes[eventIndex].find(k=>k!==id);
+   if(arm==='GAME')act('approached',{id:alternative});
+   act('open',{id:alternative});act('back');
    if(arm==='GAME')act('approached',{id});
    act('open',{id});act('confirm',{id});act('plan',{value:'A'});
    for(const [step,row] of labs[id].routes.AX.steps.entries()){
@@ -27,15 +36,19 @@ for(const [eventIndex,task] of cfg.tasks.entries()){
     act('step',{step,answer:row.valid[0]});
    }
    act('display');act('finish');
-   const [card]=state.cards;
+   const card=state.cards[eventIndex];
    assert.equal(card.activity_id,id);
    assert.equal(card.recap.frames.length,3);
    assert.equal(card.actor,arm==='GAME'?'participant':'system');
-   book[arm][id]={...card,id:'SYNTHETIC-'+id};
+   card.id='SYNTHETIC-'+id;
   }
+  assert.equal(state.stage,'review');
+  const profile=activityProfile(state);
+  assert.deepEqual(profile.map(row=>row.code),[...'RIASEC']);
+  assert.deepEqual(profile.flatMap(row=>row.finished).sort(),ids.slice().sort());
+  book[arm][replacement]={cards:state.cards,profile};
  }
 }
-assert.equal(Object.keys(book.GAME).length,12);
 const index=read('index.html'), forms=read('forms.js');
 function cut(src,start,end){
  const i=src.indexOf(start),j=src.indexOf(end,i+start.length);
@@ -43,18 +56,16 @@ function cut(src,start,end){
  return src.slice(i,j);
 }
 const header=cut(index,'<header>','<div id="stage">')
- .replace(/<small class="synthetic">.*?<\/small>/,'<small class="synthetic">SYNTHETIC　P6 试看　虚构示例，不保存</small>');
+ .replace(/<small class="synthetic">.*?<\/small>/,'<small class="synthetic">SYNTHETIC　P7 虚构示例，不计时、不保存</small>');
 const css=[...index.matchAll(/<link rel="stylesheet" href="\/([\w.-]+\.css)"\s*\/>/g)].map(m=>read(m[1])).join('\n');
 assert(css.includes('.cmp-pair'));
 const code=['scene','stations','craft','social','tech'].map(k=>read(k+'.js'));
-code.push(cut(forms,'function recapPicture(','function journey(')
- +cut(forms,'const interests=','function review(')
- +cut(forms,'const compareGuide','function research('));
-const config=json({source:'SYNTHETIC',tasks:cfg.tasks,labs,docs:{items,choices}});
+code.push(cut(forms,'function recapPicture(','function research('));
+const config=json({source:'SYNTHETIC',tasks:cfg.tasks,labs,docs:{items,choices,'04':instructions},times:{review:240}});
 const page=`<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>P6 兴趣对照　离线试看</title>
+<title>P7 兴趣对照　离线试看</title>
 <style>${css}
 #foot{flex-wrap:wrap;gap:8px}
 #foot select{font:inherit;padding:5px;border:1px solid #91b3b4;border-radius:7px;background:white;color:#123740}
@@ -63,7 +74,7 @@ const page=`<!doctype html><html lang="zh-CN"><head>
 </style></head><body><main>${header}
 <div id="stage"></div><article id="app" tabindex="-1"></article>
 <footer id="foot"><small id="kind"></small>
-<label>虚构经历 <select id="samples" aria-label="选择虚构经历"><option value="">两段示例</option></select></label>
+<label>更换示例 <select id="samples" aria-label="选择虚构经历"><option value="">三段默认经历</option></select></label>
 <button id="switchArm" type="button">切换组别</button><button id="again" type="button">重新试看</button></footer>
 </main>
 ${code.map(x=>'<script>\n'+x+'\n</script>').join('\n')}
@@ -72,27 +83,44 @@ const $=id=>document.getElementById(id),app=$('app');
 const esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const c=${config}, samples=${json(book)}, ratings=${json(ratings)}, scores=${json(scores)}, navigating=false;
 let s,data={},arm='GAME';
-for(const card of Object.values(samples.GAME))$('samples').add(new Option(card.title,card.activity_id));
+for(const task of c.tasks){
+ const group=document.createElement('optgroup');
+ group.label=task.place;
+ for(const o of task.options)group.append(new Option(o.title,o.activity_id));
+ $('samples').append(group);
+}
+const license=()=>'';
+const btn=(text,fn,cls='')=>'<button type="button" class="'+esc(cls)+'" onclick="'+esc(fn)+'">'+esc(text)+'</button>';
+const go=(text,action)=>btn(text,'act('+JSON.stringify(action)+')','primary');
 function show(){
  data={};
  document.body.className=s.stage;
- $('stage').textContent=s.stage==='compare'?'兴趣对照':'我的总结';
+ $('stage').textContent={review:'04　回看经历',compare:'04　兴趣对照',takeaway:'04　我的总结',reflection:'05　下一步'}[s.stage];
  $('kind').textContent=(arm==='GAME'?'游戏组':'情境组')+'　仅供试看，刷新即清空';
  $('switchArm').textContent=arm==='GAME'?'切到情境组':'切到游戏组';
- app.innerHTML=s.stage==='compare'?comparePage():takeawayPage();
- if($('endTakeaway'))$('endTakeaway').textContent='重新试看';
+ app.innerHTML=s.stage==='review'?review():s.stage==='compare'?comparePage():s.stage==='takeaway'?takeawayPage():
+  '<h1>试看结束</h1><p>正式流程接下来会收起对照和总结，进入第 05 步独立写作。离线示例到这里结束，没有创建场次或保存回答。</p>'+
+  btn('从头再看','reset()','primary');
+ const routeNote=app.querySelector('.route-actions small');
+ if(routeNote)routeNote.textContent='离线示例不计时。切换选项只用来对照，不会改变原来的选择。';
+ if($('endTakeaway'))$('endTakeaway').textContent='看看下一步 →';
  if($('saveCompare')&&s.index+1<s.cards.length)$('saveCompare').textContent='下一段 →';
  const note=app.querySelector('.cmp-nav small');
  if(note&&s.stage==='compare')note.textContent='选项可留空，再点一次可取消。离线试看不会保存。';
+ if(note&&s.stage==='takeaway')note.textContent='正式流程接下来会收起这些内容，进入独立写作。这里仅演示，不会收集文字。';
  window.scrollTo(0,0);
 }
 function reset(){
  const id=$('samples').value;
- s={stage:'compare',arm,index:0,cards:(id?[id]:['K25','K72']).map(k=>samples[arm][k]),ratings,scores,insights:[]};
+ const {cards,profile}=samples[arm][id];
+ s={stage:'review',arm,index:0,cards,cardCount:cards.length,profile,ratings,scores,insights:[]};
  show();
+ if(id)jumpToRecord(cards.findIndex(card=>card.activity_id===id));
 }
 function act(action,p={}){
- if(action==='takeaway')return reset();
+ if(action==='branchShown'||action==='picture'||action==='reviewVisible'||action==='ready')return;
+ if(action==='write'&&s.stage==='review'){s.stage='compare';s.index=0;return show()}
+ if(action==='takeaway'&&s.stage==='takeaway'){s={stage:'reflection'};return show()}
  if(action!=='compare'||s.stage!=='compare'||p.cardId!==s.cards[s.index].id)return;
  s.insights.push({cardId:p.cardId,...p.values});
  if(++s.index===s.cards.length)s.stage='takeaway';
@@ -103,5 +131,5 @@ $('samples').onchange=reset;$('again').onclick=reset;
 reset();
 </script></body></html>`;
 assert.doesNotMatch(page,/\b(?:localStorage|sessionStorage|XMLHttpRequest|indexedDB|WebSocket|sendBeacon)\b|\bfetch\s*\(|<script[^>]+\bsrc=/i);
-writeFileSync(new URL('../../01_P6兴趣对照_离线试看.html',import.meta.url),page.replace(/^[ \t]+$/gm,''));
+writeFileSync(new URL('../../01_P7兴趣对照_离线试看.html',import.meta.url),page.replace(/^[ \t]+$/gm,''));
 console.log('SYNTHETIC offline interest preview · 12 activities × 2 conditions');

@@ -27,7 +27,7 @@ export function paperDocuments() {
 }
 export function paperConfig() {
   return {
-    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P6",
+    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P7",
     candidate_only:false, formal_mode_enabled:true, tasks:demo.tasks,
     timing_seconds:demo.timing_demo_only_seconds,
     allocation:{method:"randomized_permuted_blocks",block_size:4,ratio:{GAME:1,SCENARIO:1}},
@@ -203,6 +203,42 @@ for (const task of tasks) {
   }
 }
 check(Object.keys(labs).length === options.size);
+// P7: fixed activity references, not inferred participant traits. There is
+// exactly one activity per represented dimension in a given event.
+export const activityTags = Object.freeze({
+  K17:"R", K42:"I", K08:"A", K31:"C", K25:"S", K53:"E",
+  K14:"C", K66:"R", K37:"I", K72:"A", K49:"S", K20:"E",
+});
+check(Object.keys(activityTags).length===options.size &&
+  [...options.keys()].every(id=>"RIASEC".includes(activityTags[id])) &&
+  tasks.every(task=>new Set(task.options.map(o=>activityTags[o.activity_id])).size===task.options.length));
+export function activityProfile(s) {
+  const rows=Array.from("RIASEC",code=>({code,offered:[],seen:[],opened:[],chosen:[],finished:[]}));
+  const byCode=new Map(rows.map(row=>[row.code,row]));
+  function append(id,field){
+    const row=byCode.get(activityTags[id]);
+    if(row && !row[field].includes(id))row[field].push(id);
+  }
+  for(const e of s.logs){
+    if(e.event_type==="available")append(e.activity_id,"offered");
+    if(e.event_type==="visible")append(e.activity_id,"seen");
+    if(e.event_type==="open")append(e.activity_id,"opened");
+  }
+  for(const c of s.cards){
+    append(c.activity_id,"chosen");
+    if(c.work)append(c.activity_id,"finished");
+  }
+  return rows;
+}
+// Link each switch of the explanatory display to a real prior decision.
+// The decision and the replay request are separate events.
+export const decisionEvents=Object.freeze({activity:"confirm",plan:"plan",change:"adapt"});
+export function decisionSource(s,card,point){
+  check(card && typeof point==="string" && Object.hasOwn(decisionEvents,point));
+  return card.seq.map(seq=>s.logs[seq-1]).find(e=>
+    e.event_type===decisionEvents[point] && e.activity_id===card.activity_id &&
+    e.event_id===card.event_id && e.executor==="participant");
+}
 // 兴趣前测.py · M30-ZH-REVIEW-01. Browser choices are numbered 1–5.
 // Preserve those original responses; only the scoring key uses 0–4.
 export function rehearsalScores(values) {
@@ -253,7 +289,7 @@ export function log(
   const t = Math.max(Date.now() - s.start, s.logs.at(-1)?.t_ms || 0);
   const inTask = s.stage === "task";
   const selected = !!id && inTask && id === s.chosen;
-  const card = ["judge","review_card_visible","judgment_shown","picture_opened","comparison_offered","comparison_shown","comparison_saved","comparison_skipped","comparison_draft"].includes(type)
+  const card = ["judge","branch_shown","review_card_visible","judgment_shown","picture_opened","comparison_offered","comparison_shown","comparison_saved","comparison_skipped","comparison_draft"].includes(type)
     ? s.cards.find((x) => x.id === detail) : undefined;
   s.logs.push({
     seq: s.logs.length + 1,
@@ -425,13 +461,14 @@ export function tick(s) {
     s[s.stage + "End"] = s.deadline;
     log(s, "timeout");
     if (s.stage === "task") finish(s, "到时", s.deadline);
-    else if (s.stage === "review") enter(s, "reflection");
+    else if (s.stage === "review") afterReview(s,Date.now());
     else lock(s, s.draft || "", s.draft?.trim() ? "" : "到时空白");
     s.rev++;
   }
 }
-// These prompts come strictly after the independent writing, judgment and
-// experience measures. Never merge a response with its historical card.
+// P7 makes the guided comparison part of the shared pre-writing material.
+// Only completed episodes qualify. The timed writing begins on its own ready
+// event, and no comparison choice can rewrite an original task or judgment.
 const completeCards = s => s.cards.filter(card => !!card.work);
 const insightOptions = {
   link: ["","same","different","depends","unclear","unrelated"],
@@ -451,6 +488,18 @@ function comparisonCard(s, cardId) {
   const card=completeCards(s)[s.insights.length];
   check(card && card.id===cardId && card.id===s.comparison[s.insights.length].cardId);
   return card;
+}
+function afterReview(s,n) {
+  const cards=completeCards(s);
+  if (!cards.length) {
+    log(s,"comparison_unavailable");
+    enter(s,"reflection");
+    return;
+  }
+  s.insights=[];
+  s.comparison=cards.map(c=>({cardId:c.id}));
+  enter(s,"compare");
+  offerComparison(s,n);
 }
 function offerComparison(s,n) {
   const i=s.insights.length;
@@ -600,13 +649,21 @@ export function change(s, p, db) {
     if(card.shown)return;
     card.shown=iso(n);
     log(s,"review_card_visible","system","",card.id);
+  } else if (a === "branchShown") {
+    at("review");
+    check(s.clock);
+    const card=s.cards.find(x=>x.id===p.cardId);
+    const source=decisionSource(s,card,p.point);
+    check(source);
+    log(s,"branch_shown",who,card.activity_id,card.id);
+    Object.assign(s.logs.at(-1),{point:p.point,decisionSeq:source.seq});
   } else if (a === "picture") {
     // Log requests to display a picture. This does not constitute a task
     // action and is not evidence of attention, learning, or reflection.
     check(["review","judgment","compare"].includes(stage));
     const card=stage==="review"?s.cards.find(x=>x.id===p.id):
       stage==="compare"?comparisonCard(s,p.id):s.cards[s.index];
-    check(card && card.id===p.id && (stage==="review"?s.clock:card.jShown));
+    check(card && card.id===p.id && (stage==="review"?s.clock:stage==="compare" || card.jShown));
     check(Number.isInteger(p.step) && p.step>=0 && p.step<card.recap.frames.length);
     const f=card.recap.frames[p.step];
     log(s,"picture_opened",who,card.activity_id,card.id);
@@ -631,7 +688,7 @@ export function change(s, p, db) {
     check(s.clock);
     s.reviewEnd = n;
     record();
-    enter(s, "reflection");
+    afterReview(s,n);
   } else if (a === "submit") {
     at("reflection");
     check(s.clock && typeof p.text === "string");
@@ -681,16 +738,7 @@ export function change(s, p, db) {
     s.experience = p.values;
     s.experienceTime = iso(n);
     record();
-    const cards=completeCards(s);
-    if (!cards.length) {
-      log(s,"comparison_unavailable");
-      enter(s,"debrief");
-    } else {
-      s.insights=[];
-      s.comparison=cards.map(c=>({cardId:c.id}));
-      enter(s,"compare");
-      offerComparison(s,n);
-    }
+    enter(s,"debrief");
   } else if (a === "compareShown") {
     at("compare");
     const card=comparisonCard(s,p.cardId), row=s.comparison[s.insights.length];
@@ -715,7 +763,7 @@ export function change(s, p, db) {
     at("takeaway");
     s.takeaway.submittedAt=iso(n);
     record();
-    enter(s,"debrief");
+    enter(s,"reflection");
   } else if (a === "end") {
     at("debrief");
     s.done = true;
@@ -832,15 +880,18 @@ export function view(s) {
     materials: !paperMode && ["consent", "debrief"].includes(stage)
       ? (release ? release.materials : s.materials) : undefined,
     cardCount: s.cards.length,
-    ...(["compare","takeaway"].includes(stage) ? {
+    ...(["review","compare","takeaway"].includes(stage) ? {
       // Retain the browser's original 1–5 codes. Only scoring uses 0–4.
-      ratings:s.baseline, scores:s.scores, insights:s.insights,
+      profile:activityProfile(s), ratings:s.baseline, scores:s.scores,
+    } : {}),
+    ...(["compare","takeaway"].includes(stage) ? {
+      insights:s.insights,
       index:s.insights.length, cardCount:s.comparison.length,
       presented:!!(stage==="compare"?s.comparison[s.insights.length]:s.takeaway).shownAt,
       cards:completeCards(s).map(({value,reason,judged,jShown,...card})=>card),
     } : {}),
     ...(stage === "review"
-      ? { cards: s.cards, scores: s.scores }
+      ? { cards: s.cards }
       : stage === "reflection"
         ? { draft: s.draft }
         : stage === "judgment"

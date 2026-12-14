@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>潮汐方舟 v4.2 P6 · 离线预览</title>
+<title>潮汐方舟 v4.2 P7 · 离线预览</title>
 <style>* {
   box-sizing: border-box;
 }
@@ -565,6 +565,156 @@ body:is(.compare,.takeaway) #foot{margin-top:10px}
 @media(max-width:700px){.take-prompt{display:block}.take-prompt b{display:block;margin-bottom:5px}}
 @media(min-width:961px) and (max-height:750px){.take-prompt{margin-top:8px;padding-block:6px}.takeRow>div{padding-block:7px}.take-scores{margin-block:8px}.take-ideas{margin-top:8px}.takeaway .cmp-nav{padding-top:8px}}
 
+/* P7: the self rating is a scale, the activity count is a set of opportunities. */
+body:is(.review,.takeaway) main{width:min(1260px,96%)}
+body:is(.review,.takeaway) article{padding:clamp(16px,1.8vw,25px)}
+.route-grid{display:grid;grid-template-columns:minmax(325px,32%) minmax(0,1fr);gap:clamp(18px,2.3vw,34px);align-items:start}
+.route-grid .rec-tasks,.route-grid details{background:none;padding:0;margin:0;min-width:0;border:0;border-radius:0}
+.route-grid summary{cursor:pointer;margin:0;line-height:1.55}
+.route-grid summary:focus-visible{outline:3px solid #bd681a;outline-offset:2px}
+.route-grid .sideProfile{margin:0;background:#f4f8f7;color:#253e46;border:1px solid #dee9e6;padding:13px 16px;border-radius:15px;line-height:1.55}
+.sideProfile .profileRow{border-top:1px solid #d6e3e0}
+.profileHead,.profileRow>summary{display:grid;grid-template-columns:1.16fr 1fr 1fr;align-items:center;text-align:center}
+.profileHead{padding:0 0 8px;font-size:15px}
+.profileHead b:first-child,.typeCell{text-align:left}
+.profileHead b:nth-child(2),.selfNum{color:#11695f}
+.profileHead b:last-child,.choiceNum{color:#924511}
+.sideProfile .profileRow summary{font-weight:500;color:var(--ink);line-height:1.35;padding:6px 0}
+.profileRow summary::-webkit-details-marker{display:none}
+.profileRow summary:hover,.profileRow[open] summary{background:#e4f0ed}
+.profileRow.here summary{background:#ffefd7;box-shadow:0 0 0 3px #ffefd7;border-radius:4px}
+.typeCell{font-size:16px}
+.typeCell b:after{content:"▸";font-size:14px;color:#527678;margin-left:4px}
+.profileRow[open] .typeCell b:after{content:"▾"}
+.typeCell small{display:block;font-size:13px;color:#445e62}
+.selfNum,.choiceNum{font-variant-numeric:tabular-nums;font-size:19px;font-weight:700;line-height:1.25}
+.selfNum small,.choiceNum small{font-weight:500;font-size:14px;color:inherit}
+.profileRow meter,.choiceTicks{display:flex;gap:4px;width:75%;max-width:78px;margin:4px auto 0;height:6px}
+.profileRow meter{appearance:none;background:#d6e3e0;border:none;border-radius:6px;overflow:hidden}
+.profileRow meter::-webkit-meter-bar{background:#d6e3e0;border:0;height:6px}
+.profileRow meter::-webkit-meter-optimum-value{background:#218779}
+.profileRow meter::-moz-meter-bar{background:#218779}
+.choiceTicks i{display:block;width:calc(50% - 2px);border-radius:2px;border:1px solid #b39270;background:white}
+.choiceTicks .picked{background:#ce7125;border-color:#bd6422}
+.profileNote,.source-list{border-top:1px solid #d6e3e0;padding:10px 0 0;color:#375257}
+.source-list{padding:9px 0;font-size:14px}
+.source-list ul{padding:0;list-style:none;margin:3px 0 0}
+.source-list li{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.source-list b{font-weight:600;color:#153941}
+.route-grid .calc-note{margin-top:5px}
+.route-grid .rec-tasks .record{display:block;border:none;padding:0}
+.route-grid .rec-tasks .record[hidden]{display:none}
+.route-overview{display:grid;grid-template-columns:clamp(108px,10vw,135px) minmax(0,1fr);gap:18px;align-items:center}
+.route-overview .rec-lens .rec-art{width:100%;aspect-ratio:1.56}
+.route-overview .rec-art svg{height:auto;transform:translateY(-15%)}
+.route-overview .rec-lens .rec-see{padding:4px 9px;font-size:14px;line-height:1.5}
+.route-label{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px}
+.route-label b,.cmp-count{background:#fff0dc;color:#874209;display:inline-block;padding:3px 9px;border-radius:6px;font-size:14px;line-height:1.5}
+.route-overtext h2{font-size:21px;line-height:1.45;margin:5px 0 2px}
+.route-overtext h2 span{font-size:17px;font-weight:500;color:#33585f}
+.route-overtext p{margin:0;font-size:16px;line-height:1.6}
+.fork-tabs{display:flex;border-bottom:1px solid #c6dbd8;gap:12px;margin:13px 0 11px}
+.fork-tabs button{border:none;background:none;border-bottom:3px solid transparent;color:#456367;line-height:1.45;font-size:16px;border-radius:0;padding:8px 12px;margin:0}
+.fork-tabs button[aria-pressed=true]{border-bottom-color:#116860;color:#0b6259;font-weight:700}
+.fork-tabs button:hover{color:#0c4e47;background:#f0f7f5}
+.fork-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fork-option{border:1px solid #dce4e2;background:#f7f9f9;border-radius:11px;padding:12px 16px;line-height:1.55;color:#304c53;font-size:15px}
+.fork-option.actual{border-color:#8bc6b9;background:#eef8f5;color:#153c3d}
+.fork-option>div{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap}
+.fork-option strong{font-size:18px}
+.fork-option small{color:#526568}
+.fork-option.actual small{color:#08645a;font-weight:bold}
+.fork-option>span{display:block;color:#435e63;margin:2px 0}
+.fork-option p{border-top:1px solid #d4e2df;padding-top:6px;margin:6px 0 0}
+.fork-note{margin:8px 0 6px;font-size:14px;line-height:1.55;color:#465f62}
+.all-paths .fork-option{padding-block:7px}
+.all-paths strong{font-size:16px}
+.route-grid .trip-facts{margin-top:8px}
+.route-grid .trip-facts p{margin:4px 0 0}
+.route-grid .trip-pager{margin:7px 0 0}
+.route-actions,.takeaway .cmp-nav{justify-content:space-between;border-top:1px solid #d7e4e1;margin:14px 0 0;padding:12px 0 0}
+.route-actions small{flex:1 1 300px}
+.route-actions button{margin:0}
+.take-overview{min-width:0}
+.take-overview .takeRow>div{padding:10px 10px}
+.take-overview .takeRow>div:first-child{padding-left:0}
+.take-overview .takeRow{line-height:1.55}
+.take-overview .takeRow>div strong{font-size:16px}
+.take-overview .take-ideas{font-size:15px;gap:14px}
+@media(min-width:901px) and (max-height:820px){
+ body:is(.review,.takeaway) header{padding-block:10px}
+ body:is(.review,.takeaway) #stage{margin-bottom:7px}
+ body:is(.review,.takeaway) article{padding:15px 20px}
+ .trip-head h1{font-size:22px;line-height:1.4}
+ .journey{margin:12px 0 16px}
+ .journey .journey-stop{padding-block:7px;line-height:1.45;gap:1px}
+ .route-grid .sideProfile{padding:10px 15px}
+ .sideProfile .profileRow summary{padding:4px 0}
+ .profileHead{padding-bottom:5px}
+ .profileNote{padding-top:6px}
+ .route-overview{grid-template-columns:116px minmax(0,1fr);gap:14px}
+ .fork-tabs{margin:7px 0 9px}
+ .fork-option{padding:9px 13px}
+ .fork-tabs button{padding-block:6px}
+ .route-actions,.takeaway .cmp-nav{padding-top:9px;margin-top:10px}
+ .route-grid .trip-pager{margin:0}
+ .route-grid .trip-facts:not([open]){float:left;position:relative;max-width:42%;margin-top:4px}
+ .route-grid .trip-pager{justify-content:end}
+ .route-actions{clear:both}
+}
+@media(max-width:1000px){
+ .route-grid{grid-template-columns:minmax(285px,33%) 1fr;gap:16px}
+ .route-grid .sideProfile{padding-inline:11px}
+ .fork-tabs{gap:4px}
+ .fork-tabs button{padding-inline:6px;font-size:15px}
+}
+@media(max-width:900px){
+ .route-grid{grid-template-columns:1fr}
+ .route-grid .sideProfile{padding:12px 20px}
+ .typeCell small{display:inline;margin-left:5px}
+ .route-grid .rec-tasks .record .rec-lens{display:block}
+ .route-overview .rec-see svg{display:none}
+}
+@media(max-width:600px){
+ .route-grid .sideProfile{padding:10px}
+ .profileHead,.profileRow>summary{grid-template-columns:1fr 1fr 1fr}
+ .typeCell small{display:block;margin:0}
+ .profileHead{font-size:14px}
+ .route-overview{grid-template-columns:90px minmax(0,1fr);gap:10px}
+ .route-overtext h2{font-size:18px}
+ .route-overtext h2 span{display:block;font-size:15px}
+ .fork-grid{grid-template-columns:1fr;gap:8px}
+ .fork-tabs button{font-size:14px;flex:1;padding-inline:1px}
+ .route-grid .trip-pager{margin-top:12px}
+}
+
+.paired-lines{display:grid;gap:4px;margin:0 0 12px;line-height:1.5;font-weight:600}
+.paired-lines>div{display:flex;gap:14px;align-items:baseline}
+.paired-lines b{font-size:14px;color:#12645d;flex:none}
+.paired-lines>div+div b{color:#924511}
+.route-issue{margin:0 0 7px;font-size:15px;color:#38565a;line-height:1.45}
+@media(min-width:901px) and (max-height:740px){
+ body.review header{padding-block:6px}
+ body.review article{padding-block:11px}
+ body.review .journey .sail-summary{display:none}
+ body.review .journey .journey-stop{padding-block:6px}
+ .profileNote{font-size:13px}
+ .route-grid .sideProfile{padding-block:8px}
+ .sideProfile .profileRow summary{padding-block:3px}
+ .route-overview{grid-template-columns:102px minmax(0,1fr)}
+ .fork-tabs{margin:6px 0 7px}
+ .fork-grid{gap:8px}
+ .fork-option{padding:7px 12px}
+ .fork-option strong{font-size:16px}
+ .all-paths .fork-option{padding-block:5px}
+ .fork-option span{margin:0}
+ .route-actions{padding-top:7px;margin-top:6px}
+ .route-grid .trip-pager button{padding-block:4px}
+ #takeaway .takeRow>div{padding-block:7px}
+ .take-overview .take-intro{margin-bottom:7px;font-size:16px}
+ .paired-lines{margin-bottom:7px}
+}
+
 /* A single sea-green palette ties the research forms to the three decks. */
 :root{--deep:#0a202d;--on:#f8f1db;--glow:#75e4cd;--sun:#ffbf72;--glass:#183946;--edge:#335562}
 body {font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
@@ -1099,7 +1249,7 @@ button.log-btn:hover{color:#fff1ca;border-color:#ffd697}
         <path d="M6 21h24l-5 7H11ZM17 7v11H8ZM20 10l8 8h-8Z" fill="#fffcf5"/>
         <circle cx="26" cy="9" r="2.5" fill="#f3bd75"/>
       </svg>潮港日志</b>
-      <small class="synthetic">离线预览 v4.2 P6 · 不计时，不保存</small>
+      <small class="synthetic">离线预览 v4.2 P7 · 不计时，不保存</small>
       <strong id="clock" role="timer"></strong>
     </header>
 <article id="app" tabindex="-1"></article>
@@ -3051,7 +3201,7 @@ function preview(arm,index=0,voyage=[]) {
   render();
 }
 function previewTools(){
-  return '<small>任务预览 v4.2 P6 · 不保存</small><div class="peek">'+
+  return '<small>任务预览 v4.2 P7 · 不保存</small><div class="peek">'+
     '<select id="previewCourse" aria-label="跳到任务" onchange="preview(s.arm,Number(this.value))">'+course.map((v,i)=>'<option value="'+i+'" '+(s.eventIndex===i?'selected':'')+'>0'+(i+1)+' · '+v+'</option>').join('')+'</select>'+
     btn('重看本段','preview(s.arm,s.eventIndex,s.voyage)')+
     btn(s.arm==='GAME'?'切到情境组':'切到游戏组',"preview(s.arm==='GAME'?'SCENARIO':'GAME',s.eventIndex,s.voyage)")+
@@ -3371,5 +3521,5 @@ app.innerHTML='<div class="opening"><div class="poster" aria-hidden="true">'+
   '<div class="peek">'+btn("预览游戏组","preview('GAME')","launch")+btn("预览情境组","preview('SCENARIO')","quick")+
   '</div></div><div class="routeLine">'+course.map((p,i)=>'<span><i>0'+(i+1)+'</i>'+p+'</span>').join('<em></em>')+'</div></div>'+
   '<div class="shortcuts"><div><b>仅供试玩</b><p>跳过问卷和随机分组。可随时切换组别或跳到其他任务。关闭即清空。</p></div>'+
-  '<small>SYNTHETIC　/　15119cbc0ef5</small></div>';
+  '<small>SYNTHETIC　/　be3a415f5147</small></div>';
 </script></body></html>

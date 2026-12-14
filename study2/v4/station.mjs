@@ -1,4 +1,4 @@
-// Windows handoff for S2-A-4.2-P6. --check is safe on a development machine.
+// Windows handoff for S2-A-4.2-P7. --check is safe on a development machine.
 // No authority, release, role secrets or participant files come from Git.
 import {execFileSync} from 'node:child_process';
 import {existsSync, lstatSync, realpathSync, readFileSync, readdirSync, mkdirSync,
@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 
 const root=dirname(fileURLToPath(import.meta.url));
-const program='15119cbc0ef502a489ca165c149ea260ee26c07e1639aa42cd373fb9d750ee1f';
+const program='be3a415f5147d344a106c771c68226118d5d5bece4f3184394dfdaf5ed225b2e';
 const questionnaire='08155eda0373e8fda173f6d24b64b7e25492adecd90749eda522be0dd904f620';
 const verify=(ok,message)=>{if(!ok) throw Error(message)};
 const env={...process.env,S2_SKIP_OPEN:'1'};
@@ -63,7 +63,7 @@ async function main(){
   verify(Number(process.versions.node.split('.')[0])>=24,'需要 Node.js 24 或更新版本。');
   verify(!process.env.S2_RELEASE && process.env.S2_TEST!=='1' && process.env.S2_PREVIEW!=='1',
     '请在普通终端执行，不要设置 S2_RELEASE、S2_TEST 或 S2_PREVIEW。');
-  verify(run('server.mjs',['--fingerprint'])===program,'程序指纹不符。请核对 P6 版本和文件，保留仓库原换行。');
+  verify(run('server.mjs',['--fingerprint'])===program,'程序指纹不符。请核对 P7 版本和文件，保留仓库原换行。');
   if(p.practice){
     // Temporary, single-user rehearsal. Never touch a release, pointer or desktop shortcut.
     verify(!await api(4327,'status'),'4327 已在使用。如需新演练，请先结束原演练服务。');
@@ -76,8 +76,8 @@ async function main(){
   }
   const {paperConfig,paperDocuments,paperItemsHash,digest}=await import('./engine.mjs');
   const docs=paperDocuments();
-  verify(paperConfig().config_version==='S2-A-4.2-P6' && paperItemsHash===questionnaire && docs.items.length===30 && !docs['01'] && !docs['08'],'问卷或纸质流程不符。');
-  console.log('Study 2 v4.2 P6 / '+program);
+  verify(paperConfig().config_version==='S2-A-4.2-P7' && paperItemsHash===questionnaire && docs.items.length===30 && !docs['01'] && !docs['08'],'问卷或纸质流程不符。');
+  console.log('Study 2 v4.2 P7 / '+program);
   if(!p.inspect){
     run('test-paper.mjs');
     const smoke=JSON.parse(run('test-engine.mjs',['--paper']));
@@ -90,7 +90,7 @@ async function main(){
   verify(process.platform==='win32' && isAbsolute(process.env.LOCALAPPDATA||''),'安装仅支持 Windows 当前账户。');
   const base=join(process.env.LOCALAPPDATA,'HCII1103','Study2');
   const pointer=join(base,'release-v4.path'),storage=join(base,'Storage');
-  const dest=join(storage,'HCII1103-Study2-v4-P6');
+  const dest=join(storage,'HCII1103-Study2-v4-P7');
   let switched=false,live=await api(4325,'status');
   verify(!await api(4326,'status'),'请先关闭旧设置窗口和配置服务。');
   cleanFolder(base);cleanFolder(storage);

@@ -39,11 +39,46 @@ const typeLabels=['实际型','研究型','艺术型','社会型','企业型','�
 const reasonFor=(num,k)=>'SYNTHETIC 回看保留测试 '+num+'-'+k;
 const p4Elements='.journey,.journey-stop,.real-example,.reason-cues';
 const p6Elements='#saveCompare,#skipCompare,#takeaway,#endTakeaway,button[data-link],button[data-aspect],button[data-next]';
+const p7Elements='.sideProfile,.branch-panel,.fork-content';
 async function noGuidance(page){
  assert.equal(await page.locator(p6Elements).count(),0);
- assert(await page.evaluate(()=>['ratings','insights'].every(k=>s[k]===undefined)));
+ assert.equal(await page.locator(p7Elements).count(),0);
+ assert(await page.evaluate(()=>['ratings','insights','profile'].every(k=>s[k]===undefined)));
 }
-async function compareAndSummarize(page,{num,variant,arm,reviewed,save}){
+async function checkSideProfile(page,num){
+ const rows=page.locator('.sideProfile .profileRow');
+ assert.equal(await rows.count(),6);
+ assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.code)),[...'RIASEC']);
+ const shown=await rows.locator('.selfNum').allTextContents();
+ assert.deepEqual(shown.map(v=>Number(v.match(/\d+/)?.[0])),expectedScores(num));
+ const snap=await page.evaluate(()=>({
+   profile:s.profile,ratings:s.ratings,
+   chosen:s.cards.map(c=>c.activity_id).sort(),finished:s.cards.filter(c=>c.work).map(c=>c.activity_id).sort()
+ }));
+ assert.deepEqual(snap.ratings,responses(num));
+ assert.deepEqual(snap.profile.map(r=>r.code),[...'RIASEC']);
+ assert.deepEqual(snap.profile.flatMap(r=>r.offered).sort(),ids.flat().sort());
+ assert.deepEqual(snap.profile.flatMap(r=>r.chosen).sort(),snap.chosen);
+ assert.deepEqual(snap.profile.flatMap(r=>r.finished).sort(),snap.finished);
+ return snap.profile;
+}
+async function inspectBranches(page,shot){
+ const before=await page.evaluate(()=>[s.stage,s.deadline,s.profile,s.cards.map(c=>c.facts)]);
+ const contents=new Set();
+ for(const point of ['plan','change','activity']){
+   await page.locator('.branch-panel button[data-point="'+point+'"]:visible').click();
+   const content=page.locator('.fork-content:visible');
+   await content.waitFor();
+   const text=(await content.innerText()).trim();
+   assert(text&&!/undefined|NaN|\[object Object\]/.test(text));
+   contents.add(text);
+   if(shot)await shot(point);
+   assert.deepEqual(await page.evaluate(()=>[s.stage,s.deadline,s.profile,s.cards.map(c=>c.facts)]),before);
+ }
+ assert.equal(contents.size,3);
+}
+const leaveReview=page=>page.locator('button[onclick*="write"]').click();
+async function compareAndSummarize(page,{num,variant,arm,reviewed,save,profile}){
  // Exercise a complete answer, a deliberate skip and a partial response in
  // each arm. The second user in that arm leaves all three comparisons blank.
  const expected=[];
@@ -62,6 +97,7 @@ async function compareAndSummarize(page,{num,variant,arm,reviewed,save}){
    assert.deepEqual(snapshot.ids,reviewed.map(c=>c.id));
    assert.deepEqual(snapshot.scores,expectedScores(num));
    assert.deepEqual(snapshot.ratings,responses(num));
+   assert.deepEqual(await page.evaluate(()=>s.profile),profile);
    assert.deepEqual(snapshot.answers,expected);
    assert(!snapshot.privateText);
    assert.equal(await page.locator('#draft,#why').count(),0);
@@ -100,6 +136,7 @@ async function compareAndSummarize(page,{num,variant,arm,reviewed,save}){
  }
  await page.waitForFunction(()=>s.stage==='takeaway'&&s.presented);
  await page.waitForSelector('#takeaway');await checkState();
+ assert.deepEqual(await checkSideProfile(page,num),profile);
  const rows=page.locator('#takeaway .takeRow');
  assert.equal(await rows.count(),reviewed.length);
  const text=await rows.allInnerTexts();
@@ -114,12 +151,12 @@ async function compareAndSummarize(page,{num,variant,arm,reviewed,save}){
  await page.waitForSelector('#takeaway');await checkState();
  assert.deepEqual(await rows.allInnerTexts(),text);
  await page.click('#endTakeaway');
- await page.waitForFunction(()=>s.stage==='debrief');await noGuidance(page);
+ await page.waitForFunction(()=>s.stage==='reflection'&&s.deadline);await noGuidance(page);
  return expected;
 }
 let sharedCues;
 async function checkJourney(page){
- await noGuidance(page);
+ assert.equal(await page.locator(p6Elements).count(),0);
  const stops=page.locator('.journey button.journey-stop');
  assert.equal(await stops.count(),3);
  assert.equal(await page.locator('.reason-cues').count(),0);
@@ -138,7 +175,6 @@ async function checkJourney(page){
    assert(await stop.isEnabled());
    const text=await stop.innerText();
    assert(text.includes(cards[k].title));
-   assert(!typeLabels.some(type=>text.includes(type)));
    await stop.click();
    assert.equal(await page.locator(".record:visible").count(),1);
    assert.equal(await stop.getAttribute("aria-pressed"),"true");
@@ -209,17 +245,22 @@ async function readProfile(page,num){
  }
  return rows;
 }
-async function readEpisode(el,g){
- const meaning=el.locator('.work-meaning');
- assert.equal(await meaning.count(),1);
- assert((await meaning.innerText()).trim());
- const sample=el.locator('.real-example');
- assert.equal(await sample.count(),1);
- assert(await sample.isVisible());
- const example=await el.evaluate(node=>s.stage==='review'?s.cards.find(c=>c.id===node.dataset.episode)?.example:s.card?.example);
- assert(typeof example==='string'&&example.trim());
- assert((await sample.innerText()).replace(/\s/g,'').includes(example.replace(/\s/g,'')));
- const fields=await el.locator('.fact').evaluateAll(items=>items.map(item=>[
+async function readEpisode(el,g,judgment=false){
+ const detail=el.locator('details.trip-facts');
+ const expand=await detail.count()&&!await detail.evaluate(node=>node.open);
+ if(expand)await detail.locator('summary').click();
+ if(judgment){
+   const meaning=el.locator('.work-meaning');
+   assert.equal(await meaning.count(),1);
+   assert((await meaning.innerText()).trim());
+   const sample=el.locator('.real-example');
+   assert.equal(await sample.count(),1);
+   assert(await sample.isVisible());
+   const example=await el.evaluate(()=>s.card.example);
+   assert(typeof example==='string'&&example.trim());
+   assert((await sample.innerText()).replace(/\s/g,'').includes(example.replace(/\s/g,'')));
+ }
+ const fields=await el.locator('.facts .fact').evaluateAll(items=>items.map(item=>[
    item.querySelector('dt').textContent.trim(),item.querySelector('dd').textContent.trim()
  ]));
  assert(fields.some(([label,v])=>label==="结果"&&v));
@@ -227,9 +268,12 @@ async function readEpisode(el,g){
  assert(fields.some(([label,v])=>label==="接着选了"&&v));
  assert(fields.some(([label,v])=>label==="遇到的问题"&&v));
  assert.equal(await el.locator(".rec-mode").innerText(),g?"你亲手完成":"你选择，系统演示");
- const text=await el.innerText();
- assert(!typeLabels.some(type=>text.includes(type)));
- return text.replace(/\s/g,'');
+ if(judgment){
+   const text=await el.innerText();
+   assert(!typeLabels.some(type=>text.includes(type)));
+ }
+ if(expand)await detail.locator('summary').click();
+ return fields;
 }
 async function privateScreen(page,stage){
  await noGuidance(page);
@@ -277,9 +321,24 @@ async function verifyPaperDatabase(dir,build){
      assert.deepEqual(r.experience.slice(0,6),Array(6).fill('4'));
      assert.deepEqual(r.insights.map(({cardId,link,aspect,next})=>({cardId,link,aspect,next})),receipt.insights);
      assert.deepEqual(r.comparison.map(x=>x.cardId),r.cards.map(c=>c.id));
+     let previous=r.reviewEnd;
      for(const entry of [...r.comparison,r.takeaway]){
-       assert(Date.parse(entry.shownAt)>=Date.parse(r.experienceTime));
+       assert(Date.parse(entry.enteredAt)>=previous);
+       assert(Date.parse(entry.shownAt)>=Date.parse(entry.enteredAt));
        assert(Date.parse(entry.submittedAt)>=Date.parse(entry.shownAt));
+       previous=Date.parse(entry.submittedAt);
+     }
+     assert(previous<=r.reflectionStart && r.reflectionStart<=Date.parse(r.locked));
+     assert(Date.parse(r.experienceTime)>=Date.parse(r.locked));
+     const branches=r.logs.filter(e=>e.event_type==='branch_shown');
+     for(const card of r.cards){
+       const related=branches.filter(e=>e.detail===card.id);
+       assert.deepEqual([...new Set(related.map(e=>e.point))].sort(),['activity','change','plan']);
+       for(const e of related){
+         assert.equal(e.stage,'review');
+         assert(card.seq.includes(e.decisionSeq) && e.decisionSeq<e.seq);
+         assert.equal(r.logs[e.decisionSeq-1].event_type,{activity:'confirm',plan:'plan',change:'adapt'}[e.point]);
+       }
      }
      assert.equal(db.prepare('SELECT count(*) AS n FROM audit WHERE id=?').get(r.id).n,r.logs.length);
    }
@@ -351,7 +410,7 @@ try{
  if(num>=4){
    // A fifth and sixth SYNTHETIC session, after the four complete receipts
    // have been checked. Zero cards and a confirmed but unfinished choice
-   // must both reach debrief without generating a fictitious comparison.
+   // must both proceed directly from review to writing.
    const partial=num===5;
    for(let i=0;i<3;i++){
      await page.waitForFunction(i=>s.stage==='task'&&s.eventIndex===i&&s.deadline,i);
@@ -365,7 +424,8 @@ try{
    await page.waitForFunction(()=>s.stage==='review'&&s.deadline);
    assert.equal(await page.evaluate(()=>s.cards.length),partial?1:0);
    assert(await page.evaluate(()=>s.cards.every(c=>!c.work)));
-   await click('结束回看');
+   await checkSideProfile(page,num);
+   await leaveReview(page);
    await page.waitForFunction(()=>s.stage==='reflection'&&s.deadline);
    await privateScreen(page,'reflection');
    page.once('dialog',d=>d.accept());
@@ -434,12 +494,14 @@ try{
  if(!variant&&i===2)await save(arm+'-result');
  await click(['前往物资码头','前往交接塔','结束任务并回看'][i]);
  }
- await page.waitForSelector('.scores');
+ await page.waitForSelector('.sideProfile');
  assert.equal(await page.locator('.record').count(),3);
  const facts=await page.locator('.record').allTextContents();assert(facts.every(f=>f.includes(g?'你亲手完成':'你选择，系统演示')));
- const profile=await readProfile(page,num);
+ const profile=await checkSideProfile(page,num);
+ assert.equal(await page.locator('.rec-self,.scores').count(),0);
  const episodes=[];
  assert.equal(await page.locator(".record:visible").count(),1);
+ await page.locator('.record:visible').scrollIntoViewIfNeeded();
  await page.waitForFunction(()=>s.cards[0].shown);
  assert(await page.evaluate(()=>s.cards.slice(1).every(x=>!x.shown)));
  assert(await page.locator("#trip-back").isDisabled());
@@ -453,7 +515,7 @@ try{
    await page.setViewportSize({width:1198,height:690});
    await save(arm+'-review-small');
    assert.equal(await page.locator('.record .outcome').count(),3);
-   assert.equal(await page.locator('.scores dt span').count(),6);
+   assert.equal(await page.locator('.sideProfile .profileRow').count(),6);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.setViewportSize({width:1366,height:768});
  }
@@ -464,10 +526,13 @@ try{
     episodes.push(await readEpisode(page.locator('.record').nth(j),g));
     await page.locator('.record').nth(j).scrollIntoViewIfNeeded();
     await page.waitForFunction(j=>!!s.cards[j].shown,j);
+    await inspectBranches(page,!variant&&j===0?point=>save(arm+'-branch-'+point):null);
     if(paper)await checkRecap(page,page.locator('.record').nth(j),
       variant?null:n=>save(arm+'-review-'+(j+1)+'-step-'+(n+1)));
  }
- await click('结束回看');await page.waitForSelector('#draft');
+ await leaveReview(page);
+ const insights=await compareAndSummarize(page,{num,variant,arm,reviewed,save,profile});
+ await page.waitForSelector('#draft');
  assert.equal(await page.locator('.record').count(),0);
  await privateScreen(page,'reflection');
  if(!variant)await save(arm+'-reflection');
@@ -480,9 +545,9 @@ try{
    await page.waitForFunction(k=>s.stage==='judgment'&&s.index===k&&!!s.card?.jShown,k);
    await checkCues(page);
    assert.equal(await page.evaluate(()=>s.card.id),reviewed[k].id);
-   assert.deepEqual(await readProfile(page,num),profile);
+   await readProfile(page,num);
    assert.equal(await page.locator('.record').count(),1);
-   assert.equal(await readEpisode(page.locator('.record'),g),episodes[k]);
+   assert.deepEqual(await readEpisode(page.locator('.record'),g,true),episodes[k]);
    assert.equal(await page.locator('#draft').count(),0);
    const choices=page.locator('input[name=choice]');
    assert.deepEqual(await choices.evaluateAll(els=>els.map(x=>x.value)),formText['06'].slice(4,9));
@@ -515,7 +580,8 @@ try{
  await privateScreen(page,'experience');
  for(let j=0;j<6;j++)await choose('e'+j,3);
  await click('提交体验问卷');
- const insights=await compareAndSummarize(page,{num,variant,arm,reviewed,save});
+ await page.waitForFunction(()=>s.stage==='debrief');
+ await noGuidance(page);
  if(paper){
    const receipt=page.locator('#paperStudyId');
    await receipt.waitFor();
@@ -534,6 +600,7 @@ try{
    await click('返回首页');await page.getByRole('button',{name:'开始演练',exact:true}).waitFor();
    assert.equal(await page.locator(p4Elements).count(),0);
    assert.equal(await page.locator(p6Elements).count(),0);
+   assert.equal(await page.locator(p7Elements).count(),0);
    assert.equal(await page.locator('.record,.scores,.rec-self,#paperStudyId,textarea,button.rec-lens,dialog.recap,.rec-frame,.rec-jump,.rec-social-shot').count(),0);
    assert.equal(await page.evaluate(()=>sessionStorage.v4),undefined);
  }

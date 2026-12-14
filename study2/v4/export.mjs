@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
-import { labs, cfg, reasonCues, everydayWork, workSummaries, rules, release, paperMode, times, shuffle, check, iso } from "./engine.mjs";
+import { activityTags, activityProfile, decisionEvents, decisionSource, labs, cfg, reasonCues, everydayWork, workSummaries, rules, release, paperMode, times, shuffle, check, iso } from "./engine.mjs";
 const headers = fileURLToPath(new URL("headers", import.meta.url)),
   src = cfg.source_status;
 // Freeze field order and destinations together with the running application.
@@ -15,9 +15,11 @@ for (const folder of readdirSync(headers, {withFileTypes:true}).filter(d=>d.isDi
     schema.push([name, file.slice(0,-4), line]);
   }
 }
-check(schema.length === 17 && new Set(schema.map(([,key]) => key)).size === 17 &&
+check(schema.length === 19 && new Set(schema.map(([,key]) => key)).size === 19 &&
   schema.filter(([name])=>!name.startsWith("受限/")).length===16 &&
-  schema.some(([name])=>name==="受限/兴趣对照.csv"));
+  ["活动选择","决策对照","兴趣对照"].every(key=>schema.some(([name])=>name==="受限/"+key+".csv")));
+const guideVersion="P7-guided-04";
+const eventFor=new Map(cfg.tasks.flatMap(t=>t.options.map(o=>[o.activity_id,t.event_id])));
 schema.sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
 export const schemaHash = createHash("sha256").update(JSON.stringify(schema)).digest("hex");
 // Convert the UI's descriptive labels to the codes in 表结构.py and 研究工具.py.
@@ -44,6 +46,7 @@ const events = {
   pause: "interruption",
 };
 function eventType(e, s) {
+  if (e.event_type === "branch_shown") return "review_branch_"+e.point;
   if (e.event_type === "picture_opened") return e.stage+"_picture_"+e.pictureStep;
   if (e.event_type === "locked") return s.missing ? "reflection_missing" : "reflection_submitted";
   if (e.event_type === "ready") {
@@ -312,7 +315,7 @@ export function exportAll(dir, list, p, blind, build) {
         c.seq[0],
         c.seq.at(-1),
         c.actor,
-        "card-4.2-P6",
+        "card-4.2-P7",
         c.seq.join("|"),
         c.jShown,
         c.judged,
@@ -326,8 +329,36 @@ export function exportAll(dir, list, p, blind, build) {
         v === "跳过" && i !== 6 ? "NA" : v,
       ));
     }
-    // Stage 06 judgments and the independent scoring packet stay untouched.
-    // Only committed participant choices enter this restricted post-07 table.
+    // Report event opportunities and confirmed choices separately. In an
+    // active unfinished task the pending card is still absent. Do not score it.
+    const decided=new Set(s.cards.map(c=>c.event_id));
+    const atReview=logs.find(e=>e.event_type==="enter_review")?.time;
+    const timing=[atReview,s.reviewStart?iso(s.reviewStart):"",s.reviewEnd?iso(s.reviewEnd):"",
+      s.reflectionStart?iso(s.reflectionStart):"",s.locked];
+    activityProfile(s).forEach(({code,offered,seen,opened,chosen,finished},d)=>{
+      const eligible=offered.filter(k=>decided.has(eventFor.get(k)));
+      const omitted=offered.filter(k=>!decided.has(eventFor.get(k)));
+      check(chosen.every(k=>eligible.includes(k)));
+      add("活动选择",id,s.build,s.config,guideVersion,code,v,rules.score,s.scores?.[d],
+        offered.join("|"),seen.join("|"),opened.join("|"),chosen.join("|"),finished.join("|"),
+        eligible.join("|"),omitted.join("|"),chosen.length,eligible.length,
+        !offered.length?"未提供":!eligible.length?"无有效分母":"可统计",
+        s.stage,...timing);
+    });
+    // Each point has a separate row. Unreached branch choices, absent signals
+    // and repeated switches must not be conflated or counted as new choices.
+    for(const c of s.cards)for(const point of Object.keys(decisionEvents)){
+      const source=decisionSource(s,c,point);
+      const events=logs.filter(e=>e.event_type==="branch_shown" && e.detail===c.id && e.point===point);
+      check(events.every(e=>source && e.decisionSeq===source.seq));
+      add("决策对照",id,s.build,s.config,guideVersion,c.id,c.event_id,c.activity_id,activityTags[c.activity_id],
+        c.actor,c.work?"三步完成":"步骤未完",point,source?.seq,source?.time,source?.executor,
+        point==="activity"?c.activity_id:source?.answer,point==="activity"?c.title:source?.detail,
+        !source?"未作此决定":!atReview?"未进入回看":events.length?"有切换信号":"无切换信号",
+        events.length,events.map(e=>e.seq).join("|"),events.map(e=>e.time).join("|"));
+    }
+    // P7 prompts before the independent response. Only committed comparison
+    // choices enter this table. Never add them to the blind scoring packet.
     s.comparison?.forEach((row,i)=>{
       const c=s.cards.find(card=>card.id===row.cardId);
       const ans=s.insights[i];
@@ -337,7 +368,7 @@ export function exportAll(dir, list, p, blind, build) {
         row.enteredAt,row.shownAt,row.submittedAt,
         !row.enteredAt?"未进入":!ans?"未提交":skipped?"跳过":"已提交",
         !ans?"":skipped?"是":"否",ans?.link,ans?.aspect,ans?.next,
-        s.takeaway?.enteredAt,s.takeaway?.shownAt,s.takeaway?.submittedAt);
+        s.takeaway?.enteredAt,s.takeaway?.shownAt,s.takeaway?.submittedAt,guideVersion);
     });
     if (Date.parse(s.allocated) <= cutoff) {
       let a = (stats[arm] ??= { 分配: 0, 启动: 0, 完成: 0, 缺失: 0, 待写作: 0, 已交: 0, 锁分: null });
@@ -388,21 +419,28 @@ export function exportAll(dir, list, p, blind, build) {
     programSha256: release?.program,
     schemaSha256: schemaHash,
     screening,
-    reviewDesign:{version:"P6",
+    reviewDesign:{version:"P7",
       timeline:"04 同时列出三个地点，初次展开第一条已确认的经历。可切换、前后翻看或直接结束。操作步骤随图片查看。看到地点不代表展开记录，展开不代表阅读。",
       examples:everydayWork, timelineSummaries:workSummaries,
       exampleRule:"04、06 的现实例子为统一的类比材料。只在该活动三步均已确认时显示，不是参与者经历、职业推荐或类型分数。",
       judgmentOnly:{reasonCues,optional:true,notes:"05 写作锁定后，06 每段均展示同样的三个思考角度，共用原有的可选理由框。理由属于提示后回答，不能拆成三份独立测量，也不能与 05 合并计分。"},
-      pictures:"工作台缩略图取自对应场景。仅按已确认步骤及保存的操作码还原静态示意，未保存屏幕、未还原尝试或全部路径。review_picture_N / judgment_picture_N 表示在 04 / 06 请求查看第 N 步。受限日志 stepSeq 指向原步骤。不得解释为已看懂或产生反思。",
-      scoresVisible:["review","judgment"],order:"RIASEC",
+      pictures:"工作台缩略图取自对应场景。仅按已确认步骤及保存的操作码还原静态示意，未保存屏幕、未还原尝试或全部路径。review_picture_N / compare_picture_N / judgment_picture_N 表示在事实回看、逐段对照或经历判断请求查看第 N 步。受限日志 stepSeq 指向原步骤。不得解释为已看懂或产生反思。",
+      scoresVisible:["review","compare","takeaway","judgment"],order:"RIASEC",
       interpretation:"两组共同的工作内容与本人问卷自评。判断时再次展示自评，仅代表信息可用，不能推定学生已阅读、采纳或自发联想到问卷。"},
     guidedComparison:{
-      version:"P6",stages:["compare","takeaway"],source:"受限/兴趣对照.csv",
-      scope:"07 体验评价提交后才提供。每段已确认三步的经历占一行，按发生顺序排列。没有完整经历时跳过两页，日志记 comparison_unavailable。",
+      version:"P7",promptVersion:guideVersion,stages:["compare","takeaway"],source:"受限/兴趣对照.csv",
+      scope:"04 事实回看退出或计时结束后，05 独立写作计时前提供。每段已确认三步的经历占一行，按发生顺序排列。没有完整经历时跳过两页，日志记 comparison_unavailable。",
       timing:"可用时间表示服务端开放。展示信号来自页面绘制回报，不能推定阅读或理解。总结时点按场次重复，统计时按会话码去重。",
       codes:{link:["same","different","depends","unclear","unrelated"],aspect:["a","b","neither","unsure"],next:["yes","maybe","no"]},
       key:"按本版 forms.js 的 compareGuide 和活动编号核对问卷参考与 a、b 文案。个人问卷选项按原 1–5 档显示，量表反应表沿用 0–4 编码。",
       missing:"三项均为空且已提交统一标为跳过，包括不选直接继续，不能推断拒答意图。单项空白未选择。尚未提交的草稿不作回答。与问卷的关系为本人在提示后作出的判断，不是行为量表或人格得分。不得并入 05 评分或 06 判断。",
+    },
+    activityComparison:{
+      mapping:activityTags,version:guideVersion,sources:["受限/活动选择.csv","受限/决策对照.csv"],
+      scores:"问卷六维得分只来自每类五道问卷题，按原始 1–5 减 1 后相加。活动标签由版本固定，只描述本轮工作内容，不是人格得分。",
+      selection:"活动按编号去重。提供、可见、打开分别取 available、visible、open。选定按事件结束形成的确认卡计数，完成须三步有据。当前未结束的任务不纳入已结算选择。分母只含该类有提供且该事件有确认卡的机会。分母为零不算比例。",
+      decisions:"每张确认卡列出活动、方案、应对三个位置，未作决定留空。方案和应对只描述做法，不计入选择次数。切换信号可重复，指向原决定日志，未切换不证明未读。",
+      timing:"04 回看时长沿用图文回看计时，另见兴趣对照表的对照与总结时刻。05 计时和答卷单独保存，解释为共同提示后的独立写作。不得与 P6 合并或解释为自发发现。",
     },
     measurementNote: "任务秒是各事件有效时长之和，逐次开始至结束，扣除暂停。仅为已确认的活动生成事实卡。完成不代表结果已呈现，见受限日志 rounds.displayed。",
     rules,

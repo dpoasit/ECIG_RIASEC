@@ -1,4 +1,4 @@
-// Windows P1–P5 paper stations only. Never copy a database, credentials or
+// Windows P1–P6 paper stations only. Never copy a database, credentials or
 // assignments across builds. All prior artifacts stay under their original path.
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync, lstatSync, readFileSync, realpathSync, writeFileSync, renameSync,
@@ -13,7 +13,8 @@ const earlier={
   P2:'57ce3631652d6e89d7c291538eac465a42f91850bae3476e350873c61d5b8247',
   P3:'a0e3e534a1d1363b2cfff4852f6362a1fa4e78d1ea5584043107d6add47e97cf',
   P4:'caf40425f8ac7235d41cb071890b2ee0ec1ed346b671e5015a0dd00e63faa7b3',
-  P5:'126f9d3df3ca1060bbf6dcdff92ad2fbd5b901807b1be2fdecbfdc6a73d51d93'
+  P5:'126f9d3df3ca1060bbf6dcdff92ad2fbd5b901807b1be2fdecbfdc6a73d51d93',
+  P6:'15119cbc0ef502a489ca165c149ea260ee26c07e1639aa42cd373fb9d750ee1f'
 };
 const same=(a,b)=>resolve(a).toLowerCase()===resolve(b).toLowerCase();
 const requireOk=(v,msg)=>{if(!v)throw Error(msg)};
@@ -51,7 +52,7 @@ function readOld(dir) {
   for(const [i,t] of now.tasks.entries())for(const [j,o] of t.options.entries()){
     const prev=config.tasks?.[i]?.options?.[j];
     requireOk(prev?.activity_id===o.activity_id,invalid);
-    if(rev!=='P5'){prev.clue=o.clue;prev.goal_contribution=o.goal_contribution;}
+    if(!['P5','P6'].includes(rev)){prev.clue=o.clue;prev.goal_contribution=o.goal_contribution;}
   }
   requireOk(equal({...config,config_version:now.config_version},now),invalid);
   const data=local(join(dir,'data'),true);
@@ -73,13 +74,13 @@ function readOld(dir) {
 }
 
 export async function upgrade({pointer,dest,program,validate,api,stop,trialsOnly}){
-  const storage=dirname(dest),next=pointer+'.P6.tmp';
-  requireOk(same(dest,join(storage,'HCII1103-Study2-v4-P6')) && paperConfig().config_version==='S2-A-4.2-P6',invalid);
-  requireOk(!existsSync(next),'发现中断的升级，请联系保管人核对。未覆盖现有文件。');
+  const storage=dirname(dest),next=pointer+'.P7.tmp';
+  requireOk(same(dest,join(storage,'HCII1103-Study2-v4-P7')) && paperConfig().config_version==='S2-A-4.2-P7',invalid);
+  requireOk(!existsSync(next)&&!existsSync(pointer+'.P6.tmp'),'发现中断的升级，请联系保管人核对。未覆盖现有文件。');
   const original=readFileSync(local(pointer),'utf8').trim();
   requireOk(isAbsolute(original)&&same(dirname(original),storage),invalid);
   const dir=local(original,true);
-  requireOk(!existsSync(dest),'P6 目录已存在但未被选中。请联系保管人核对，不要删除任何目录。');
+  requireOk(!existsSync(dest),'P7 目录已存在但未被选中。请联系保管人核对，不要删除任何目录。');
   const prior=readOld(dir);
   const backup=pointer+'.'+prior.rev+'.keep';
   requireOk(!existsSync(backup),'已存在此前的升级记录。请保留原件，联系保管人。');
@@ -105,8 +106,8 @@ export async function upgrade({pointer,dest,program,validate,api,stop,trialsOnly
     writeFileSync(join(tmp,name),bytes,{flag:'wx',mode:0o600});
     return digest(bytes);
   };
-  const siteSha256=write('site.json',{...prior.site,revision:'P6',revisionAt:new Date().toISOString(),
-    revisionBasis:'USER_DIRECTIVE',revisionScope:'P6 adds optional activity comparison and personal summary after the experience survey. Prior paper workflow retained.',
+  const siteSha256=write('site.json',{...prior.site,revision:'P7',revisionAt:new Date().toISOString(),
+    revisionBasis:'USER_DIRECTIVE',revisionScope:'P7 offers activity comparison and a personal summary after review, before writing. The experience survey leads directly to debrief. Prior versions are kept separate.',
     previousBuild:prior.build,priorRecords:hasRows?'OPERATOR_CONFIRMED_TRIALS_ONLY':'EMPTY',
     previousCounts:prior.counts,documentsIndependentlyReviewed:false});
   const configSha256=write('config.json',paperConfig()),docsSha256=write('docs.json',paperDocuments());
@@ -123,5 +124,5 @@ export async function upgrade({pointer,dest,program,validate,api,stop,trialsOnly
   writeFileSync(next,dest,{flag:'wx',mode:0o600});
   copyFileSync(pointer,backup,constants.COPYFILE_EXCL);
   renameSync(next,pointer);
-  console.log(prior.rev+' 已单独保留，原有场次不会计入 P6。P6 使用本机新密钥。');
+  console.log(prior.rev+' 已单独保留，原有场次不会计入 P7。P7 使用本机新密钥。');
 }

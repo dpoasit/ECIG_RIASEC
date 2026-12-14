@@ -32,17 +32,25 @@ assert.equal(rehearsalScores(Array(30).fill("1")), null);
 function checkProjection(state,scores) {
   assert(!('baseline' in state),'问卷原始回答不应随状态返回');
   const guided=!state.paused && ['compare','takeaway'].includes(state.stage);
-  if(guided) {
+  if(guided||(!state.paused && state.stage==="review")) {
     assert.deepEqual(rehearsalScores(state.ratings),scores);
+    assert.equal(state.profile.map(row=>row.code).join(""),"RIASEC");
+    for(const row of state.profile){
+      for(const k of ["seen","opened","chosen","finished"])
+        assert(row[k].every(id=>row.offered.includes(id)));
+      assert(row.finished.every(id=>row.chosen.includes(id)));
+    }
+  } else assert(!("profile" in state) && !("ratings" in state));
+  if(guided) {
     assert(state.cards.length && state.cards.every(c=>c.work && !('reason' in c) && !('value' in c)));
     assert.equal(state.insights.length,state.index);
     assert(!state.text && !state.reasonCues);
-  } else assert(!("ratings" in state) && !("insights" in state));
+  } else assert(!("insights" in state));
   if (guided || (!state.paused && ['review','judgment'].includes(state.stage))) {
     assert.deepEqual(state.scores,scores);
     if (state.stage==='judgment') assert(state.card && !state.cards);
   } else {
-    assert(!('scores' in state),'问卷分数只在回看、判断和后置对照区出现');
+    assert(!('scores' in state),'问卷分数只在回看、判断和写作前对照区出现');
     if (state.stage==='reflection') assert(!state.card&&!state.cards&&!state.answers);
   }
 }
@@ -137,28 +145,24 @@ function edgeCases() {
       assert.equal(s.taskStatus,"中断");
       assert.equal(s.rounds[2].status,"完成");
       assert(s.rounds.every(r => r.activeMs === 1000*cfg.timing_demo_only_seconds.task));
-      act("ready"); expire(s);
-      assert.equal(s.stage,"reflection");
-      assert(!view(s).cards && !view(s).answers);
-      act("ready"); act("draft",{text:sample});
-      assert.throws(() => act("judge",{value:"不愿回答"}));
+      const profile=view(s).profile;
+      assert.deepEqual(profile[0].offered,["K17","K66"]);
+      assert.deepEqual(profile[0].seen,[a]);
+      assert.deepEqual(profile[0].opened,[a]);
+      assert.equal(profile.flatMap(x=>x.chosen).length,2);
+      assert.deepEqual(profile.flatMap(x=>x.finished),[c]);
+      const switchTo=point=>act("branchShown",{cardId:s.cards[0].id,point});
+      assert.throws(()=>switchTo("activity"));
+      act("ready");
+      switchTo("activity");switchTo("plan");switchTo("activity");
+      for(const bad of ["change","unknown","__proto__",["activity"],null])
+        assert.throws(()=>switchTo(bad));
+      assert.throws(()=>act("branchShown",{cardId:"bad",point:"plan"}));
       expire(s);
-      assert.equal(s.stage,"judgment");
-      assert.equal(s.text,sample);
-      act("submit",{text:"不可覆盖"}); // idempotent after lock
-      assert.equal(s.text,sample);
-      assert.throws(() => act("draft",{text:"不可覆盖"}));
-      assert.throws(() => act("judge",{value:"不愿回答"}));
-      for (const card of s.cards) {
-        assert.equal(view(s).card.id,card.id);
-        checkProjection(view({...s,paused:true}),s.scores);
-        act("cardShown"); act("judge",{value:"不愿回答"});
-        assert(card.jShown && card.judged);
-      }
-      assert.equal(s.stage,"experience");
-      assert.throws(()=>act("compareShown",{cardId:s.cards[1].id}));
-      act("experience",{values:Array(10).fill("跳过")});
+      assert.throws(()=>switchTo("activity"));
       assert.equal(s.stage,"compare");
+      assert.deepEqual(view(s).profile,profile);
+      assert(!s.reflectionStart && !s.deadline);
       const cardId=s.cards[1].id;
       assert.deepEqual(view(s).cards.map(c=>c.id),[cardId]);
       assert.equal(view(s).index,0);
@@ -179,8 +183,32 @@ function edgeCases() {
       assert.equal(s.comparison[0].shownAt,undefined);
       assert.equal(view(s).insights[0].link,"");
       assert(!s.forms.compare);
-      act("exit");
-      assert.equal(s.exitStage,"takeaway");
+      assert(!s.reflectionStart && !s.deadline);
+      assert.throws(()=>act("submit",{text:"不可提前"}));
+      act("takeaway");
+      assert(!s.reflectionStart && !s.deadline);
+      assert.equal(s.stage,"reflection");
+      assert(!view(s).cards && !view(s).answers);
+      act("ready"); act("draft",{text:sample});
+      assert.throws(() => act("judge",{value:"不愿回答"}));
+      expire(s);
+      assert.equal(s.stage,"judgment");
+      assert.equal(s.text,sample);
+      act("submit",{text:"不可覆盖"}); // idempotent after lock
+      assert.equal(s.text,sample);
+      assert.throws(() => act("draft",{text:"不可覆盖"}));
+      assert.throws(() => act("judge",{value:"不愿回答"}));
+      for (const card of s.cards) {
+        assert.equal(view(s).card.id,card.id);
+        checkProjection(view({...s,paused:true}),s.scores);
+        act("cardShown"); act("judge",{value:"不愿回答"});
+        assert(card.jShown && card.judged);
+      }
+      assert.equal(s.stage,"experience");
+      assert.throws(()=>act("compareShown",{cardId:s.cards[1].id}));
+      act("experience",{values:Array(10).fill("跳过")});
+      assert.equal(s.stage,"debrief");
+      act("end");
       assert.equal(s.text,sample);
     }
     {
@@ -365,9 +393,7 @@ async function kiosk({session,api,keys}) {
   }
   await q.act("display");await q.act("finish");
   for(let i=1;i<3;i++){await q.act("ready");await q.act("finish");}
-  await q.act("ready");await q.act("write");await q.act("ready");await q.act("submit",{text:sample});
-  await q.act("cardShown");await q.act("judge",{value:"不愿回答"});
-  await q.act("experience",{values:Array(10).fill("跳过")});
+  await q.act("ready");await q.act("write");
   const cardId=q.state.cards[0].id;
   await q.act("form",{cardId,values:{aspect:"a"}});
   await q.recover();
@@ -377,6 +403,15 @@ async function kiosk({session,api,keys}) {
   const partial=await api("export",{},keys.keeper);
   const line=readFileSync(join(partial.out,"受限","兴趣对照.csv"),"utf8").trim().split(/\r?\n/)[1];
   assert(line.includes('"未提交","","","",""')&&!line.includes('"a"'));
+  const selection=readFileSync(join(partial.out,"受限","活动选择.csv"),"utf8")
+    .trim().split(/\r?\n/).filter(row=>row.includes(q.state.id));
+  assert.equal(selection.length,6);
+  assert.equal(selection.filter(row=>row.includes('"无有效分母"')).length,2);
+  assert.equal(selection.filter(row=>row.includes('"1","可统计"')).length,4);
+  const missingDecisions=readFileSync(join(partial.out,"受限","决策对照.csv"),"utf8")
+    .trim().split(/\r?\n/).filter(row=>row.includes(p.state.id));
+  assert.equal(missingDecisions.length,3);
+  assert.equal(missingDecisions.filter(row=>row.includes('"未作此决定"')).length,1);
   stats.kiosk="PASS";
 }
 
@@ -477,25 +512,16 @@ async function cohort({session,api,keys,build,dir}) {
     assert(p.state.cards[0].shown&&!p.state.cards[1].shown);
     await p.act("reviewVisible",{id:first});
     for(const e of p.state.cards.slice(1))await p.act("reviewVisible",{id:e.id});
+    const profile=p.state.profile;
+    assert(profile.every(row=>row.offered.length===2 && row.seen.length===2));
+    assert.equal(profile.flatMap(row=>row.opened).length,6);
+    assert.equal(profile.flatMap(row=>row.chosen).length,3);
+    for(const point of ["activity","plan","change","plan"])
+      await p.act("branchShown",{cardId:first,point});
+    assert.deepEqual(p.state.profile,profile);
     await p.act("write");
-    await p.act("picture",{id:first,step:0},true);
-    assert(!p.state.cards && !p.state.answers && !p.state.reasonCues && !p.state.scores);
-    await p.act("ready"); await p.act("draft",{text:sample}); await p.refresh();
-    assert.equal(p.state.draft,sample);
-    await p.act("submit",{text:sample});
-    await p.act("submit",{text:"不应覆盖"});
-    for(let i=0;i<3;i++){
-      assert.equal(p.state.stage,"judgment");
-      assert.equal(p.state.index,i);
-      assert.equal(p.state.reasonCues.length,3);
-      for(const k of ["id","work","example","method","facts","actor","text"])
-        assert.deepEqual(p.state.card[k],reviewed[i][k]);
-      await p.act("cardShown");
-      await p.act("picture",{id:reviewed[(i+1)%3].id,step:0},true);
-      await p.act("picture",{id:p.state.card.id,step:1});
-      await p.act("judge",{value:"仍不确定",reason:"SYNTHETIC"});
-    }
-    await p.act("experience",{values:Array(10).fill("跳过")});
+    await p.act("branchShown",{cardId:first,point:"change"},true);
+    await p.act("ready",{},true);
     const expected=[];
     for(let i=0;i<3;i++){
       const cardId=reviewed[i].id, other=reviewed[(i+1)%3].id;
@@ -529,7 +555,29 @@ async function cohort({session,api,keys,build,dir}) {
     await p.act("takeawayShown");await p.refresh();
     assert(p.state.presented);
     assert.deepEqual(p.state.insights,expected);
+    assert.deepEqual(p.state.profile,profile);
     await p.act("takeaway");
+    assert.equal(p.state.stage,"reflection");
+    assert(!p.state.deadline);
+    await p.act("compare",{cardId:first,values:{}},true);
+    await p.act("picture",{id:first,step:0},true);
+    assert(!p.state.cards && !p.state.answers && !p.state.reasonCues && !p.state.scores);
+    await p.act("ready"); await p.act("draft",{text:sample}); await p.refresh();
+    assert.equal(p.state.draft,sample);
+    await p.act("submit",{text:sample});
+    await p.act("submit",{text:"不应覆盖"});
+    for(let i=0;i<3;i++){
+      assert.equal(p.state.stage,"judgment");
+      assert.equal(p.state.index,i);
+      assert.equal(p.state.reasonCues.length,3);
+      for(const k of ["id","work","example","method","facts","actor","text"])
+        assert.deepEqual(p.state.card[k],reviewed[i][k]);
+      await p.act("cardShown");
+      await p.act("picture",{id:reviewed[(i+1)%3].id,step:0},true);
+      await p.act("picture",{id:p.state.card.id,step:1});
+      await p.act("judge",{value:"仍不确定",reason:"SYNTHETIC"});
+    }
+    await p.act("experience",{values:Array(10).fill("跳过")});
     assert.equal(p.state.stage,"debrief");
     await p.act("end");
     assert.equal(p.state.stage,"ended");
@@ -552,7 +600,17 @@ async function cohort({session,api,keys,build,dir}) {
   const manifest=JSON.parse(readFileSync(join(exp.out,"manifest.json")));
   assert.equal(manifest.build,build);
   const design=manifest.reviewDesign;
-  assert.equal(design.version,"P6");
+  assert.equal(design.version,"P7");
+  assert.equal(manifest.guidedComparison.promptVersion,"P7-guided-04");
+  for(const [name,count] of [["活动选择",120],["决策对照",180]]){
+    const record=manifest.files.find(f=>f.name==="受限/"+name+".csv");
+    assert.equal(record.rows,count);
+    assert(!existsSync(join(blind.out,record.name)));
+    const lines=readFileSync(join(exp.out,record.name),"utf8").trim().split(/\r?\n/).slice(1);
+    assert(lines.every(row=>row.includes('"P7-guided-04"')));
+    if(name==="活动选择")assert(lines.every(row=>row.includes('"2","可统计"')));
+    if(name==="决策对照")assert.equal(lines.filter(row=>row.includes('"有切换信号","2"')).length,20);
+  }
   const comparison=manifest.files.find(f=>f.name==="受限/兴趣对照.csv");
   assert.equal(manifest.guidedComparison.source,comparison.name);
   assert.equal(comparison.rows,60);
@@ -612,6 +670,18 @@ async function cohort({session,api,keys,build,dir}) {
       assert.equal(opens.length,7);
       assert.equal(s.comparison.length,3);
       assert(s.takeaway.shownAt && s.takeaway.submittedAt);
+      assert(Date.parse(s.takeaway.submittedAt)<=s.reflectionStart);
+      assert(Date.parse(s.locked)<=Date.parse(s.experienceTime));
+      const path=s.logs.filter(e=>e.event_type.startsWith("enter_")).map(e=>e.stage);
+      assert.deepEqual(path.slice(-8),["review","compare","takeaway","reflection","judgment","experience","debrief","ended"]);
+      const switches=s.logs.filter(e=>e.event_type==="branch_shown");
+      assert.equal(switches.length,4);
+      for(const e of switches){
+        const src=s.logs[e.decisionSeq-1];
+        assert.equal(src.event_type,({activity:"confirm",plan:"plan",change:"adapt"})[e.point]);
+        assert.equal(src.activity_id,e.activity_id);
+        assert.equal(src.event_id,e.event_id);
+      }
       assert.equal(s.logs.filter(e=>e.event_type==="comparison_shown").length,3);
       assert.equal(s.logs.filter(e=>e.event_type==="comparison_skipped").length,1);
       assert.equal(s.logs.filter(e=>e.event_type==="compare").length,3);
@@ -645,7 +715,7 @@ async function cohort({session,api,keys,build,dir}) {
     }
   } finally {db.close();}
   Object.assign(stats,{cohort:"PASS",build,counts,pathsPerArm:12,
-    completeSessions:20,episodeCards:60,guidedRows:60,full:exp.out,blind:blind.out});
+    completeSessions:20,episodeCards:60,guidedRows:60,activityRows:120,decisionRows:180,full:exp.out,blind:blind.out});
 }
 function releaseRejection() {
   // Reject malformed or absent authorisations. No signed off fixture and no

@@ -3,4 +3,4 @@
 /public/world.svg text eol=crlf
 /00_*.cmd text eol=crlf
 /00_*.html -text
-/01_P6*.html -text
+/01_P7*.html -text

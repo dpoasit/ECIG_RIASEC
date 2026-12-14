@@ -8,7 +8,7 @@ const sets=["tech","craft","social"].map(read);
 assert(sets.every(a=>Object.keys(a).length===4));
 const data=Object.assign({},...sets);
 assert.equal(Object.keys(data).length,12);
-c.config_version="S2-SYN-v4.2-P6";
+c.config_version="S2-SYN-v4.2-P7";
 const names={K17:"电池台",K42:"监测仪",K08:"画线台",K31:"检查台",K25:"阿禾",K53:"通讯台",K14:"物资架",K66:"传送台",K37:"记录台",K72:"绘图台",K49:"阿禾",K20:"调度桌"};
 const intro=[
   ["修好主灯","方舟的主灯一直闪。选一种办法让灯稳定亮起来，船员才能看清航道。","主灯又亮了。码头还有一批补给要送上船。"],
