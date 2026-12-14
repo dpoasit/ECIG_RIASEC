@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
-import { labs, cfg, rules, release, paperMode, times, shuffle, check, iso } from "./engine.mjs";
+import { labs, cfg, reasonCues, everydayWork, workSummaries, rules, release, paperMode, times, shuffle, check, iso } from "./engine.mjs";
 const headers = fileURLToPath(new URL("headers", import.meta.url)),
   src = cfg.source_status;
 // Freeze field order and destinations together with the running application.
@@ -42,6 +42,7 @@ const events = {
   pause: "interruption",
 };
 function eventType(e, s) {
+  if (e.event_type === "picture_opened") return e.stage+"_picture_"+e.pictureStep;
   if (e.event_type === "locked") return s.missing ? "reflection_missing" : "reflection_submitted";
   if (e.event_type === "ready") {
     return { task: "event_started", review: "review_started", reflection: "writing_started" }[e.stage];
@@ -309,7 +310,7 @@ export function exportAll(dir, list, p, blind, build) {
         c.seq[0],
         c.seq.at(-1),
         c.actor,
-        "card-4.2-plain",
+        "card-4.2-P5",
         c.seq.join("|"),
         c.jShown,
         c.judged,
@@ -372,6 +373,14 @@ export function exportAll(dir, list, p, blind, build) {
     programSha256: release?.program,
     schemaSha256: schemaHash,
     screening,
+    reviewDesign:{version:"P5",
+      timeline:"04 同时列出三个地点，初次展开第一条已确认的经历。可切换、前后翻看或直接结束。操作步骤随图片查看。看到地点不代表展开记录，展开不代表阅读。",
+      examples:everydayWork, timelineSummaries:workSummaries,
+      exampleRule:"04、06 的现实例子为统一的类比材料。只在该活动三步均已确认时显示，不是参与者经历、职业推荐或类型分数。",
+      judgmentOnly:{reasonCues,optional:true,notes:"05 写作锁定后，06 每段均展示同样的三个思考角度，共用原有的可选理由框。理由属于提示后回答，不能拆成三份独立测量，也不能与 05 合并计分。"},
+      pictures:"工作台缩略图取自对应场景。仅按已确认步骤及保存的操作码还原静态示意，未保存屏幕、未还原尝试或全部路径。review_picture_N / judgment_picture_N 表示在 04 / 06 请求查看第 N 步。受限日志 stepSeq 指向原步骤。不得解释为已看懂或产生反思。",
+      scoresVisible:["review","judgment"],order:"RIASEC",
+      interpretation:"两组共同的工作内容与本人问卷自评。判断时再次展示自评，仅代表信息可用，不能推定学生已阅读、采纳或自发联想到问卷。"},
     measurementNote: "任务秒是各事件有效时长之和，逐次开始至结束，扣除暂停。仅为已确认的活动生成事实卡。完成不代表结果已呈现，见受限日志 rounds.displayed。",
     rules,
     stats,

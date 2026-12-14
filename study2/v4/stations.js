@@ -49,7 +49,7 @@ function stationHTML(o){
    (done?'<div class="finishRow"><div><b>'+esc(route.result)+'</b><p>'+esc(route.reviewBenefit)+'</p></div>'+
      btn(s.eventIndex===2?(previewMode?'结束预览':'结束任务并回看'):'前往'+course[s.eventIndex+1],"act('finish')","launch")+'</div>':
      '<div class="actions-bar"><span id="modeStamp">'+(decision?'由你决定':game?'动手操作':'系统演示')+'</span>'+
-     '<span class="st-note" id="worknote" aria-live="polite">'+(decision?'先点一种做法，再点右边的按钮确认。':game?'按工作台上的说明操作，可在确认前调整。':'请观察过程，演示结束后可继续。')+'</span>'+
+     '<span class="st-note" id="worknote" aria-live="polite">'+(decision?'先点一种做法，再点右边的按钮确认。':game?'按提示操作，确认前可以改。':'先看演示，看完后点右边的按钮。')+'</span>'+
      '<button type="button" class="launch st-accept" disabled>'+(decision?(adjusting?'确认调整':'采用方案'):game?(n===2?'确认完成':'确认这一步'):'演示中…')+'</button></div>')+'</div>';
 }
 function bindStation(){

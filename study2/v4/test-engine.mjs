@@ -29,6 +29,16 @@ const stats = { source: "SYNTHETIC", started: new Date().toISOString() };
 assert.deepEqual(rehearsalScores(baseline), Array(6).fill(10));
 assert.equal(rehearsalScores(Array(30).fill("1")), null);
 
+function checkProjection(state,scores) {
+  assert(!('baseline' in state),'问卷原始回答不应随状态返回');
+  if (!state.paused && ['review','judgment'].includes(state.stage)) {
+    assert.deepEqual(state.scores,scores);
+    if (state.stage==='judgment') assert(state.card && !state.cards);
+  } else {
+    assert(!('scores' in state),'仅回看和逐条判断可以看到问卷分数');
+    if (state.stage==='reflection') assert(!state.card&&!state.cards&&!state.answers);
+  }
+}
 function edgeCases() {
   // The engine is instantiated here in-memory. Advance the test clock only in
   // this test process. Production timing never accepts a client timestamp.
@@ -51,9 +61,15 @@ function edgeCases() {
     }
     const arrive = () => {
       let s = fresh();
-      const act = (action, p={}) => change(s, { action, rev:s.rev, ...p }, db);
+      const act = (action,p={}) => {
+        change(s,{action,rev:s.rev,...p},db);
+        checkProjection(view(s),s.scores);
+      };
       act("consent", consent(s));
-      act("baseline", {values:baseline});
+      // A non-flat profile catches accidental sorting or relabeling in the two displays.
+      const profile=Array.from({length:30},(_,i)=>["1","2","3","4","5",i===5?"4":"1"][i%6]);
+      act("baseline", {values:profile});
+      assert.deepEqual(s.scores,[0,5,10,15,20,3]);
       act("allocate");
       return {s,act};
     };
@@ -63,7 +79,7 @@ function edgeCases() {
       assert.equal(s.stage,"task");
       return {s,act};
     };
-    const expire = s => { now = s.deadline + 300; tick(s); };
+    const expire = s => { now = s.deadline + 300; tick(s); checkProjection(view(s),s.scores); };
     const select = (act, id) => {
       act("visible", {id}); act("open", {id}); act("confirm", {id}); act("plan",{value:"A"});
     };
@@ -106,6 +122,9 @@ function edgeCases() {
       expire(s);
       assert.equal(s.stage,"review");
       assert.equal(s.cards.length,2);
+      assert(!s.cards[0].work && s.cards[1].work);
+      assert.deepEqual(view(s).cards.map(c=>c.activity_id),[b,c]);
+      checkProjection(view({...s,paused:true}),s.scores);
       assert(s.cards[1].text.includes("未记录结果展示"));
       assert(!s.cards[1].text.includes(labs[c].routes.AX.reviewBenefit));
       assert.equal(s.taskStatus,"中断");
@@ -124,6 +143,8 @@ function edgeCases() {
       assert.throws(() => act("draft",{text:"不可覆盖"}));
       assert.throws(() => act("judge",{value:"不愿回答"}));
       for (const card of s.cards) {
+        assert.equal(view(s).card.id,card.id);
+        checkProjection(view({...s,paused:true}),s.scores);
         act("cardShown"); act("judge",{value:"不愿回答"});
         assert(card.jShown && card.judged);
       }
@@ -191,20 +212,23 @@ async function serve(single, run) {
     };
     const session = async () => {
       let state = await api("new");
+      const verify = () => checkProjection(state,rehearsalScores(baseline));
+      verify();
       let token = state.token;
       return {
         get state(){return state;},
         get token(){return token;},
         async act(action,p={},fail=false) {
           const next = await api("in",{action,rev:state.rev,...p},token,fail);
-          if (!fail) state=next;
+          if (!fail) {state=next;verify();}
           return next;
         },
-        async refresh(){ state=await api("state",{},token); },
+        async refresh(){ state=await api("state",{},token); verify(); },
         async recover(){
           const old=token;
           state=await api("recover",{id:state.id},keys.host);
           token=state.token;
+          verify();
           assert.notEqual(old,token);
           await api("state",{},old,true);
         },
@@ -382,20 +406,35 @@ async function cohort({session,api,keys,build,dir}) {
     await p.act("ready");
     assert(p.state.cards.every(e=>!e.shown));
     await p.act("reviewVisible",{id:"wrong"},true);
+    assert(!p.state.reasonCues && p.state.cards.every(e=>e.example && e.text.includes(e.example)));
+    const reviewed=structuredClone(p.state.cards);
     const first=p.state.cards[0].id;
+    const originalDeadline=p.state.deadline;
+    await p.act("picture",{id:"missing",step:0},true);
+    for (const step of [-1,3,0.1,"0"]) await p.act("picture",{id:first,step},true);
+    for (const step of [0,1,2]) await p.act("picture",{id:first,step});
+    assert.equal(p.state.deadline,originalDeadline);
     await p.act("reviewVisible",{id:first});
     assert(p.state.cards[0].shown&&!p.state.cards[1].shown);
     await p.act("reviewVisible",{id:first});
     for(const e of p.state.cards.slice(1))await p.act("reviewVisible",{id:e.id});
     await p.act("write");
-    assert(!p.state.cards && !p.state.answers);
+    await p.act("picture",{id:first,step:0},true);
+    assert(!p.state.cards && !p.state.answers && !p.state.reasonCues && !p.state.scores);
     await p.act("ready"); await p.act("draft",{text:sample}); await p.refresh();
     assert.equal(p.state.draft,sample);
     await p.act("submit",{text:sample});
     await p.act("submit",{text:"不应覆盖"});
     for(let i=0;i<3;i++){
       assert.equal(p.state.stage,"judgment");
-      await p.act("cardShown"); await p.act("judge",{value:"仍不确定",reason:"SYNTHETIC"});
+      assert.equal(p.state.index,i);
+      assert.equal(p.state.reasonCues.length,3);
+      for(const k of ["id","work","example","method","facts","actor","text"])
+        assert.deepEqual(p.state.card[k],reviewed[i][k]);
+      await p.act("cardShown");
+      await p.act("picture",{id:reviewed[(i+1)%3].id,step:0},true);
+      await p.act("picture",{id:p.state.card.id,step:1});
+      await p.act("judge",{value:"仍不确定",reason:"SYNTHETIC"});
     }
     await p.act("experience",{values:Array(10).fill("跳过")});
     await p.act("end");
@@ -418,6 +457,19 @@ async function cohort({session,api,keys,build,dir}) {
   const blind=await api("blind",{review:true,rows:texts},keys.keeper);
   const manifest=JSON.parse(readFileSync(join(exp.out,"manifest.json")));
   assert.equal(manifest.build,build);
+  const design=manifest.reviewDesign;
+  assert.equal(design.version,"P5");
+  assert.equal(Object.keys(design.examples).length,12);
+  assert.equal(Object.keys(design.timelineSummaries).length,12);
+  assert.equal(design.judgmentOnly.reasonCues.length,3);
+  const fullCards=manifest.files.find(f=>f.name.endsWith("卡片与理由.csv"));
+  assert(fullCards);
+  const content=readFileSync(join(exp.out,fullCards.name),"utf8");
+  assert(content.includes("现实例子") && !content.includes(design.judgmentOnly.reasonCues[0]));
+  for(const reader of ["甲","乙"]){
+    const blindText=readFileSync(join(blind.out,reader,"盲评.csv"),"utf8");
+    assert(blindText.includes("第二行,中文") && !blindText.includes("现实例子") && !blindText.includes(design.judgmentOnly.reasonCues[0]));
+  }
   if (paper) {
     assert.equal(manifest.source,"SYNTHETIC");
     assert.equal(manifest.delivery,"PAPER");
@@ -454,6 +506,15 @@ async function cohort({session,api,keys,build,dir}) {
       if (paper) {
         assert.equal(s.paperAcknowledged,true);
         for(const k of ["credential","contact","quote","materials"]) assert(!(k in s));
+      }
+      const opens=s.logs.filter(e=>e.event_type==="picture_opened");
+      assert.equal(opens.length,6);
+      for(const e of opens){
+        const src=s.logs[e.stepSeq-1];
+        assert.equal(src.event_type,"step");
+        assert.equal(src.activity_id,e.activity_id);
+        assert.equal(src.event_id,e.event_id);
+        assert.equal(s.cards.find(c=>c.id===e.detail).recap.frames[e.pictureStep-1].seq,src.seq);
       }
       assert.equal(s.taskStatus,"完成");
       assert(s.rounds.length===3 && s.rounds.every(r=>r.displayed && r.completedSteps===3));

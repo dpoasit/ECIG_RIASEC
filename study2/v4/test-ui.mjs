@@ -29,6 +29,139 @@ const child=spawn(process.execPath,[fileURLToPath(new URL('./server.mjs',import.
 let browser;
 const errors=[];
 const paperReceipts=new Map();
+const formText=JSON.parse(readFileSync(new URL('docs.json',import.meta.url)));
+// Keep three original fixtures. The K31 walk uses six distinct totals so a
+// swapped column, reordering or another session's profile cannot pass unnoticed.
+const expectedScores=n=>n===3?[11,7,16,13,9,18]:[10,10,10,10,10,10];
+const responses=n=>Array.from({length:30},(_,i)=>String(1+(n===3
+  ? Math.floor((expectedScores(n)[i%6]+Math.floor(i/6))/5) : i%5)));
+const typeLabels=['实际型','研究型','艺术型','社会型','企业型','常规型'];
+const reasonFor=(num,k)=>'SYNTHETIC 回看保留测试 '+num+'-'+k;
+const p4Elements='.journey,.journey-stop,.real-example,.reason-cues';
+let sharedCues;
+async function checkJourney(page){
+ const stops=page.locator('.journey button.journey-stop');
+ assert.equal(await stops.count(),3);
+ assert.equal(await page.locator('.reason-cues').count(),0);
+ const cards=await page.evaluate(()=>s.cards.map(({id,title,event_id,example})=>({id,title,event_id,example})));
+ assert.equal(cards.length,3);
+ assert.deepEqual(cards.map(card=>card.event_id),await page.evaluate(()=>c.tasks.map(t=>t.event_id)));
+ assert.equal(new Set(cards.map(card=>card.example)).size,3);
+ const before=await page.evaluate(()=>[s.stage,s.deadline]);
+ assert.equal(before[0],'review');
+ assert(Number.isFinite(before[1]));
+ const original=await page.locator('.record[data-episode]').elementHandles();
+ assert.equal(original.length,3);
+ // Visit the last event first so a no-op cannot pass on the initial viewport.
+ for(const k of [2,0,1]){
+   const stop=stops.nth(k);
+   assert(await stop.isEnabled());
+   const text=await stop.innerText();
+   assert(text.includes(cards[k].title));
+   assert(!typeLabels.some(type=>text.includes(type)));
+   await stop.click();
+   assert.equal(await page.locator(".record:visible").count(),1);
+   assert.equal(await stop.getAttribute("aria-pressed"),"true");
+   assert.equal(await page.locator(".record:visible").getAttribute("data-episode"),cards[k].id);
+   await page.waitForFunction(id=>{
+     const card=Array.from(document.querySelectorAll('.record[data-episode]')).find(el=>el.dataset.episode===id);
+     if(!card)return false;
+     const r=card.getBoundingClientRect();
+     const header=document.querySelector('main > header')?.getBoundingClientRect();
+     return Math.min(r.bottom,innerHeight)-Math.max(r.top,header?.bottom||0,0)>=r.height/2;
+   },cards[k].id);
+   assert(await original[k].evaluate((el,id)=>el.isConnected&&el.dataset.episode===id,cards[k].id));
+   assert.deepEqual(await page.evaluate(()=>[s.stage,s.deadline]),before);
+   assert.equal(await page.locator('dialog[open]').count(),0);
+ }
+ for(const h of original)await h.dispose();
+ return cards;
+}
+async function checkCues(page){
+ assert.equal(await page.locator('.journey,.journey-stop').count(),0);
+ assert.equal(await page.locator('.reason-cues').count(),1);
+ const cues=(await page.locator('.reason-cues li').allTextContents()).map(t=>t.trim());
+ assert.equal(cues.length,3);
+ assert(cues.every(Boolean));
+ assert.equal(new Set(cues).size,3);
+ assert.match(cues.join(' '),/问卷|自评/);
+ if(!sharedCues)sharedCues=cues;
+ assert.deepEqual(cues,sharedCues,'Both arms and all judgments must receive the same prompts');
+}
+async function checkRecap(page,card,shot){
+ const lens=card.locator('button.rec-lens');
+ assert.equal(await lens.count(),1);
+ assert(await lens.locator('svg').first().isVisible());
+ const before=await page.evaluate(()=>[s.stage,s.deadline,s.index]);
+ if(before[0]==='review')assert(Number.isFinite(before[1]));
+ await lens.click();
+ const dialog=page.locator('dialog.recap[open]');
+ await dialog.waitFor({state:'visible'});
+ const expected=await card.evaluate(t=>(s.stage==="review"?s.cards.find(c=>c.id===t.dataset.episode):s.card).recap.frames.map(f=>f.title));
+ assert.deepEqual(await dialog.locator(".rec-jump b").allTextContents(),expected);
+ const frames=new Set();
+ for(let n=0;n<3;n++){
+   const jump=dialog.locator('button.rec-jump[data-step="'+n+'"]');
+   if(await jump.getAttribute('aria-pressed')!=='true')await jump.click();
+   await dialog.locator('.rec-jump[data-step="'+n+'"][aria-pressed="true"]').waitFor();
+   assert.equal(await dialog.locator('.rec-jump[aria-pressed="true"]').count(),1);
+   const frame=dialog.locator('.rec-frame');
+   await frame.locator('svg, .rec-social-shot').first().waitFor({state:'visible'});
+   frames.add(await frame.innerHTML());
+   if(shot)await shot(n);
+ }
+ assert.equal(frames.size,3,'All three confirmed steps should have distinct drawings');
+ await page.keyboard.press('Escape');
+ await dialog.waitFor({state:'detached'});
+ assert.deepEqual(await page.evaluate(()=>[s.stage,s.deadline,s.index]),before);
+}
+async function readProfile(page,num){
+ const profile=page.locator('.rec-self .scores > div');
+ assert.equal(await profile.count(),6);
+ const rows=await profile.evaluateAll(els=>els.map(el=>({
+   label:el.querySelector('dt').textContent.trim(),
+   value:el.querySelector('dd').textContent.replace(/\s/g,''),
+ })));
+ for(const [i,row] of rows.entries()){
+   assert(row.label.includes(typeLabels[i]));
+   assert.equal(row.value,expectedScores(num)[i]+'/20');
+ }
+ return rows;
+}
+async function readEpisode(el,g){
+ const meaning=el.locator('.work-meaning');
+ assert.equal(await meaning.count(),1);
+ assert((await meaning.innerText()).trim());
+ const sample=el.locator('.real-example');
+ assert.equal(await sample.count(),1);
+ assert(await sample.isVisible());
+ const example=await el.evaluate(node=>s.stage==='review'?s.cards.find(c=>c.id===node.dataset.episode)?.example:s.card?.example);
+ assert(typeof example==='string'&&example.trim());
+ assert((await sample.innerText()).replace(/\s/g,'').includes(example.replace(/\s/g,'')));
+ const fields=await el.locator('.fact').evaluateAll(items=>items.map(item=>[
+   item.querySelector('dt').textContent.trim(),item.querySelector('dd').textContent.trim()
+ ]));
+ assert(fields.some(([label,v])=>label==="结果"&&v));
+ assert(fields.some(([label,v])=>label==="先选了"&&v));
+ assert(fields.some(([label,v])=>label==="接着选了"&&v));
+ assert(fields.some(([label,v])=>label==="遇到的问题"&&v));
+ assert.equal(await el.locator(".rec-mode").innerText(),g?"你亲手完成":"你选择，系统演示");
+ const text=await el.innerText();
+ assert(!typeLabels.some(type=>text.includes(type)));
+ return text.replace(/\s/g,'');
+}
+async function privateScreen(page,stage){
+ assert.equal(await page.locator(p4Elements).count(),0);
+ assert.equal(await page.locator('.record,.scores,.rec-self,.work-meaning,.fact').count(),0);
+ assert.equal(await page.locator('button.rec-lens,dialog.recap,.rec-frame,.rec-jump,.rec-social-shot').count(),0);
+ const text=await page.innerText('body');
+ assert(!typeLabels.some(type=>text.includes(type)));
+ assert.doesNotMatch(text,/\d\s*\/\s*20|你动手做了|系统演示了/);
+ const blocked=['scores','baseline','cards','card'];
+ if(stage!=='reflection')blocked.push('draft','answers','text');
+ assert(await page.evaluate(({stage,blocked})=>
+   s.stage===stage && blocked.every(k=>s[k]===undefined),{stage,blocked}));
+}
 const brief=e=>String(e?.message??e).replace(/[a-f\d-]{30,}/gi,'[redacted]').split('\n')[0].slice(0,180);
 // A second, read-only connection checks persisted records, independent of DOM and sessionStorage.
 async function verifyPaperDatabase(dir,build){
@@ -52,10 +185,12 @@ async function verifyPaperDatabase(dir,build){
      assert.equal(r.paperAcknowledged,true);
      for(const field of ['credential','quote','contact'])assert.equal(r[field],undefined);
      assert(slots.some(slot=>slot.person===r.person && slot.arm===r.arm));
-     assert.deepEqual(r.baseline,Array.from({length:30},(_,i)=>String(1+i%5)));
-     assert.deepEqual(r.scores,[10,10,10,10,10,10]);
+     assert.deepEqual(r.baseline,responses(receipt.num));
+     assert.deepEqual(r.scores,expectedScores(receipt.num));
      assert.equal(r.rounds.filter(t=>t.displayed).length,3);
      assert.equal(r.cards.filter(c=>c.shown&&c.judged&&c.value==='仍不确定').length,3);
+     assert.deepEqual(r.cards.map(c=>c.example),receipt.examples);
+     assert.deepEqual(r.cards.map(c=>c.reason),[0,1,2].map(k=>reasonFor(receipt.num,k)));
      assert(r.locked && r.textId && !r.missing && r.experienceTime && r.endTime);
      assert.deepEqual(r.experience.slice(0,6),Array(6).fill('4'));
      assert.equal(db.prepare('SELECT count(*) AS n FROM audit WHERE id=?').get(r.id).n,r.logs.length);
@@ -76,6 +211,7 @@ try{
    for(const key of ['01','08'])assert(!Object.hasOwn(config.docs,key));
  }
  if(!paper)console.log('TEST',tmp,build);
+ console.log('SYNTHETIC · screenshots',process.env.QAOUT||tmp);
  browser=await chromium.launch({headless:true,channel:'chrome'});
  let arms={GAME:0,SCENARIO:0};
  async function walkthrough(num){
@@ -100,7 +236,8 @@ try{
    for(const k of ['qual','prior','agree','contact','quote'])await choose(k,['qual','agree'].includes(k)?0:1);
    await page.check('#sign');await click('确认并继续');
  }
- for(let j=0;j<30;j++){if(j===15)await click('下一页');await choose('v'+j,j%5)}
+ const ratings=responses(num);
+ for(let j=0;j<30;j++){if(j===15)await click('下一页');await choose('v'+j,Number(ratings[j])-1)}
  await click('提交问卷');await click('进入下一环节');await click('开始练习');
  await page.waitForSelector('#bench');
  const g=await page.locator('#bot').isVisible(),arm=g?'GAME':'SCENARIO',variant=arms[arm]++;
@@ -175,6 +312,17 @@ try{
  await page.waitForSelector('.scores');
  assert.equal(await page.locator('.record').count(),3);
  const facts=await page.locator('.record').allTextContents();assert(facts.every(f=>f.includes(g?'你亲手完成':'你选择，系统演示')));
+ const profile=await readProfile(page,num);
+ const episodes=[];
+ assert.equal(await page.locator(".record:visible").count(),1);
+ await page.waitForFunction(()=>s.cards[0].shown);
+ assert(await page.evaluate(()=>s.cards.slice(1).every(x=>!x.shown)));
+ assert(await page.locator("#trip-back").isDisabled());
+ await page.click("#trip-next");
+ assert(await page.locator("#trip-1").isVisible());
+ await page.click("#trip-back");
+ assert(await page.locator("#trip-0").isVisible());
+ if(num===3)await save(arm+'-K31-review');
  if(!variant){
    await save(arm+'-review');
    await page.setViewportSize({width:1198,height:690});
@@ -185,17 +333,61 @@ try{
    await page.setViewportSize({width:1366,height:768});
  }
  await page.waitForFunction(()=>s.cards[0].shown);
+ const reviewed=await checkJourney(page);
  for(let j=0;j<3;j++){
+    await page.locator('.journey button.journey-stop').nth(j).click();
+    episodes.push(await readEpisode(page.locator('.record').nth(j),g));
     await page.locator('.record').nth(j).scrollIntoViewIfNeeded();
     await page.waitForFunction(j=>!!s.cards[j].shown,j);
+    if(paper)await checkRecap(page,page.locator('.record').nth(j),
+      variant?null:n=>save(arm+'-review-'+(j+1)+'-step-'+(n+1)));
  }
  await click('结束回看');await page.waitForSelector('#draft');
  assert.equal(await page.locator('.record').count(),0);
+ await privateScreen(page,'reflection');
+ if(!variant)await save(arm+'-reflection');
  const sample='SYNTHETIC '+num+' 仅作存储核查';
  await page.fill('#draft',sample);await page.waitForFunction(()=>document.querySelector('#msg').textContent.includes('已保存'));
  await page.reload();await page.waitForSelector('#draft');assert.equal(await page.inputValue('#draft'),sample);
+ await privateScreen(page,'reflection');
  await click('提交并继续');
- for(let k=0;k<3;k++){await choose('choice',2);await click('保存并继续');await page.waitForFunction(k=>s.stage!=='judgment'||s.index!==k,k)}
+ for(let k=0;k<3;k++){
+   await page.waitForFunction(k=>s.stage==='judgment'&&s.index===k&&!!s.card?.jShown,k);
+   await checkCues(page);
+   assert.equal(await page.evaluate(()=>s.card.id),reviewed[k].id);
+   assert.deepEqual(await readProfile(page,num),profile);
+   assert.equal(await page.locator('.record').count(),1);
+   assert.equal(await readEpisode(page.locator('.record'),g),episodes[k]);
+   assert.equal(await page.locator('#draft').count(),0);
+   const choices=page.locator('input[name=choice]');
+   assert.deepEqual(await choices.evaluateAll(els=>els.map(x=>x.value)),formText['06'].slice(4,9));
+   assert.equal(await page.locator('input[name=choice]:checked').count(),0);
+   assert.equal(await page.inputValue('#why'),'');
+   const text=await page.innerText('body');
+   assert(text.includes(formText['06'][2])&&text.includes(formText['06'][9]));
+   assert(!text.includes(sample));
+   if(k===0){
+     if(num===3)await save(arm+'-K31-judgment');
+     if(!variant){
+       await save(arm+'-judgment');
+       await page.setViewportSize({width:1198,height:690});
+       await save(arm+'-judgment-small');
+       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+       await page.setViewportSize({width:1366,height:768});
+     }
+   }
+   await choose('choice',2);
+   if(paper){
+     const why=reasonFor(num,k);
+     await page.fill('#why',why);
+     await checkRecap(page,page.locator('.record'));
+     assert(await choices.nth(2).isChecked());
+     assert.equal(await page.inputValue('#why'),why);
+   }
+   await click('保存并继续');
+   await page.waitForFunction(k=>s.stage!=='judgment'||s.index!==k,k);
+ }
+ await privateScreen(page,'experience');
  for(let j=0;j<6;j++)await choose('e'+j,3);
  await click('提交体验问卷');
  if(paper){
@@ -205,11 +397,19 @@ try{
    assert(/^S[0-9a-f-]{36}$/i.test(id));
    assert.match(await page.innerText('body'),/纸质/);
    assert.doesNotMatch(await page.innerText('body'),/\[填写\]|\[待核\]|\[渠道\]|演练暂未设置/);
-   paperReceipts.set(id,{sample,arm});
+   paperReceipts.set(id,{sample,arm,num,examples:reviewed.map(c=>c.example)});
  }
  await click('结束本场');await page.getByText('本次演练已结束').waitFor();
  assert.equal(await page.locator('textarea').count(),0);
  assert.equal(await page.evaluate(()=>sessionStorage.v4),undefined);
+ await privateScreen(page,'ended');
+ assert(!((await page.innerText('body')).includes(sample)));
+ if(paper){
+   await click('返回首页');await page.getByRole('button',{name:'开始演练',exact:true}).waitFor();
+   assert.equal(await page.locator(p4Elements).count(),0);
+   assert.equal(await page.locator('.record,.scores,.rec-self,#paperStudyId,textarea,button.rec-lens,dialog.recap,.rec-frame,.rec-jump,.rec-social-shot').count(),0);
+   assert.equal(await page.evaluate(()=>sessionStorage.v4),undefined);
+ }
  if(!paper)console.log('DONE',num,arm);
  }catch(e){await save('failure'+num);if(!paper)console.error('FAIL',num,(await page.locator('body').innerText()).slice(-290));throw e}
  finally{await page.close()}

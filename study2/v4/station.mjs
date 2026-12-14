@@ -1,4 +1,4 @@
-// Windows handoff for S2-A-4.2-P1. --check is safe on a development machine.
+// Windows handoff for S2-A-4.2-P5. --check is safe on a development machine.
 // No authority, release, role secrets or participant files come from Git.
 import {execFileSync} from 'node:child_process';
 import {existsSync, lstatSync, realpathSync, readFileSync, readdirSync, mkdirSync,
@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 
 const root=dirname(fileURLToPath(import.meta.url));
-const program='67e228d90275e98f49ff2f0d990abbf8922ad7ff9a78baa1fef2f46f12f6a86b';
+const program='126f9d3df3ca1060bbf6dcdff92ad2fbd5b901807b1be2fdecbfdc6a73d51d93';
 const questionnaire='08155eda0373e8fda173f6d24b64b7e25492adecd90749eda522be0dd904f620';
 const verify=(ok,message)=>{if(!ok) throw Error(message)};
 const env={...process.env,S2_SKIP_OPEN:'1'};
@@ -43,11 +43,16 @@ function cleanFolder(dir){
 }
 function opts(){
   const {values:p}=parseArgs({options:{
-    check:{type:'boolean'},practice:{type:'boolean'},install:{type:'boolean'},inspect:{type:'boolean'},
+    upgrade:{type:'boolean'},'trials-only':{type:'boolean'},check:{type:'boolean'},practice:{type:'boolean'},install:{type:'boolean'},inspect:{type:'boolean'},
     'confirmed-paper':{type:'boolean'},'only-station':{type:'boolean'},reference:{type:'string'}
   }});
-  verify([p.check,p.practice,p.install,p.inspect].filter(Boolean).length===1,'请选择 --check、--practice、--inspect 或 --install。');
-  if(p.install){
+  verify([p.check,p.practice,p.install,p.inspect,p.upgrade].filter(Boolean).length===1,'请选择 --check、--practice、--inspect、--upgrade 或 --install。');
+  verify(!p['trials-only']||p.upgrade,'仅升级旧试用版时可使用 --trials-only。');
+  if(p.upgrade){
+    verify(p['only-station'] && !p.reference && !p['confirmed-paper'],
+      '升级须指定 --only-station，复用本机原纸质流程。多台电脑不要同时分配本批名额。');
+    p.install=true;
+  }else if(p.install){
     verify(p['confirmed-paper']&&p['only-station']&&/^[A-Za-z0-9._-]{2,64}$/.test(p.reference||''),
       '未提供现场确认依据或唯一采集电脑确认。请先看 README 的换机说明。');
   } else verify(!p.reference&&!p['confirmed-paper']&&!p['only-station'],'测试或核对时不需要现场确认参数。');
@@ -72,7 +77,7 @@ async function main(){
   const {paperConfig,paperDocuments,paperItemsHash,digest}=await import('./engine.mjs');
   const docs=paperDocuments();
   verify(paperItemsHash===questionnaire && docs.items.length===30 && !docs['01'] && !docs['08'],'问卷或纸质流程不符。');
-  console.log('Study 2 v4.2 P1 / '+program);
+  console.log('Study 2 v4.2 P5 / '+program);
   if(!p.inspect){
     run('test-paper.mjs');
     const smoke=JSON.parse(run('test-engine.mjs',['--paper']));
@@ -85,13 +90,22 @@ async function main(){
   verify(process.platform==='win32' && isAbsolute(process.env.LOCALAPPDATA||''),'安装仅支持 Windows 当前账户。');
   const base=join(process.env.LOCALAPPDATA,'HCII1103','Study2');
   const pointer=join(base,'release-v4.path'),storage=join(base,'Storage');
-  const dest=join(storage,'HCII1103-Study2-v4');
-  const live=await api(4325,'status');
+  const dest=join(storage,'HCII1103-Study2-v4-P5');
+  let switched=false,live=await api(4325,'status');
   verify(!await api(4326,'status'),'请先关闭旧设置窗口和配置服务。');
   cleanFolder(base);cleanFolder(storage);
   const old=existsSync(base)?readdirSync(base).filter(s=>/^release-.*\.path$/i.test(s)&&s!=='release-v4.path'):[];
   verify(!old.length,'已发现其他版本的正式指针，不能在这里新建一批分配。');
   verify(outsideProject(storage),'请将仓库克隆到 Documents\\HCII1103\\ECIG_RIASEC 等独立子目录。');
+  if(p.upgrade){
+    verify(existsSync(pointer)&&lstatSync(pointer).isFile(),'未找到旧版正式配置。若这是首次安装，请按 README 首次安装步骤执行。');
+    if(readFileSync(pointer,'utf8').trim().toLowerCase()!==dest.toLowerCase()){
+      const {upgrade}=await import('./upgrade.mjs');
+      await upgrade({pointer,dest,program,validate,api,trialsOnly:!!p['trials-only'],
+        stop:()=>run('desk.mjs',['stop-study'])});
+      switched=true;live=await api(4325,'status');
+    }
+  }
   let v;
   if(existsSync(pointer)){
     verify(lstatSync(pointer).isFile() && readFileSync(pointer,'utf8').trim().toLowerCase()===dest.toLowerCase(),
@@ -101,7 +115,7 @@ async function main(){
     verify(!live || (live.single && live.source===v.source && live.build===v.build),
       '本机已运行其他版本，未覆盖。');
     verify(!p.install||!live?.active,'当前还有未结束的场次，请先由主持人处理。');
-    console.log('沿用原部署，保留数据库、角色密钥和分配进度。');
+    if(!switched)console.log('沿用原部署，保留数据库、角色密钥和分配进度。');
   }else{
     verify(p.install,'没有正式部署。未写入配置。');
     verify(!live && (!existsSync(storage)||!readdirSync(storage).length),

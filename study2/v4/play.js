@@ -71,7 +71,7 @@ function training(g){
   const tasks=[
     ['熟悉一下操作',g?'沿甲板左右移动，到发光标记附近查看。可以点地面行走，也可以按住 ← → 或 A D。':'点场景中发光的标记，查看相应地点。各处都可以反复查看。'],
     ['找到练习台',g?'点地面或用方向键走到右侧练习台附近，再按 E 或点标记。':'点右侧练习台的标记，打开详情。'],
-    ['先返回看看','这是一个放置杯子的练习。查看不会选定活动。现在先试一次返回。'],
+    ['试试返回场景','现在只是在看介绍，还没选定活动。点「返回场景」试试。'],
     ['选定练习任务','这次请确认放置杯子。航程中，每段只选一件事，确认后就不能换了。'],
     ['把杯子放入托盘',g?'先点杯子，再点托盘。这次由你亲手操作。':'看系统将杯子放入托盘，然后继续。']
   ];
@@ -125,7 +125,7 @@ function play(){
     </div>`;
   }
   const deciding=chosen&&(!s.plan||(s.step===2&&!s.change));
-  const strip=chosen?(deciding?'两种做法都能继续，选你想试的那一种。':g?'做完这一步，再点右边的按钮确认。':'看完演示，再点右边的按钮继续。'):o?'可以返回，看完再选。':help;
+  const strip=chosen?(deciding?'两种做法都能继续，选你想试的那一种。':g?'做完这一步，再点右边的按钮确认。':'看完演示，再点右边的按钮继续。'):o?'还没选定，可以返回看看其他做法。':help;
   const path=!chosen&&!o?`<div class="exploreCount" role="status">已查看 ${s.visited.length} / 4 <span>· 可反复查看</span></div>`:'';
   return intro+(chosen?"":logStrip(t))+body+(done?'':'<div class="ship-controls"><div id="helm">'+strip+'</div>'+path+btn('提前结束本段','quitLeg()','minor')+'</div>');
 }
@@ -247,7 +247,7 @@ function detailView(o,t){
   const lab=c.labs[o.activity_id],j=t.options.indexOf(o);
   return '<div class="focus-layer"><div class="detail" role="group" aria-label="活动详情">'+
    '<div class="scope">'+closeup(s.eventIndex,j)+'</div><div class="details-text">'+
-   '<div class="overline">'+esc(o.station)+'　/　这里出了什么问题</div><h2>'+esc(o.title)+'</h2>'+
+   '<div class="overline">'+esc(o.station)+'　/　这里需要你做什么</div><h2>'+esc(o.title)+'</h2>'+
    '<p>'+esc(lab.clue)+'</p><p>'+esc(lab.goal)+'</p>'+
    '<div class="paths">你可以　'+esc(lab.plans.A.title)+'　或　'+esc(lab.plans.B.title)+'</div>'+
    '<p class="cost">每段只能选一件事。确认后不能换活动，接下来再选怎么做。</p>'+
@@ -263,7 +263,7 @@ function logStrip(t){
   ][s.eventIndex];
   return '<div class="dock-log"><span class="pulse"></span><div>'+(now?'<b>上一段传来　</b>':'')+esc(cue)+'</div>'+
     (v.length?btn('查看结果 · '+v.length,'openLedger(true)','log-btn'):'')+
-    (s.visited.length>0?btn('比较做法 · '+s.visited.length,'openLedger(false)','log-btn'):'<span class="muted-note">先查看，再比较</span>')+'</div>';
+    (s.visited.length>0?btn('比较做法 · '+s.visited.length,'openLedger(false)','log-btn'):'<span class="muted-note">查看后可以比较</span>')+'</div>';
 }
 function openLedger(past){
   if(s.stage!=='task'||s.chosen||s.paused||app.querySelector('dialog'))return;
@@ -312,7 +312,7 @@ function inspectBench(){
   d.innerHTML='<div class="bookhead"><div class="overline">'+esc(story().options.find(o=>o.activity_id===id).title)+'　/　查看材料</div>'+
     btn("返回详情",'this.closest("dialog").close()','quick')+'</div>'+
     '<div class="bookmarks">'+['A','B'].map(k=>'<button type="button" data-peek="'+k+'" class="quick">'+esc(lab.plans[k].title)+'</button>').join('')+'</div>'+
-    '<div class="peek-detail"></div><div class="peek-sample" inert></div><div class="peek-warning">仅供查看，尚未选定。可切换上方两种做法。'+(previewMode?'':'查看期间计时继续。')+'</div>';
+    '<div class="peek-detail"></div><div class="peek-sample" inert></div><div class="peek-warning">这里只是预览。点上面的选项，看看两种做法。'+(previewMode?'':'查看期间计时继续。')+'</div>';
   d.onclose=()=>d.remove();
   app.appendChild(d);
   const loadSample=plan=>{

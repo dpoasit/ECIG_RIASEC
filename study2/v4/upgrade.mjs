@@ -1,0 +1,123 @@
+// Windows P1–P4 paper stations only. Never copy a database, credentials or
+// assignments across builds. All prior artifacts stay under their original path.
+import {DatabaseSync} from 'node:sqlite';
+import {existsSync, lstatSync, readFileSync, realpathSync, writeFileSync, renameSync,
+  mkdtempSync, copyFileSync, constants} from 'node:fs';
+import {join,dirname,resolve,isAbsolute} from 'node:path';
+import {setTimeout as wait} from 'node:timers/promises';
+import {isDeepStrictEqual as equal} from 'node:util';
+import {paperConfig,paperDocuments,paperItemsHash,digest} from './engine.mjs';
+
+const earlier={
+  P1:'67e228d90275e98f49ff2f0d990abbf8922ad7ff9a78baa1fef2f46f12f6a86b',
+  P2:'57ce3631652d6e89d7c291538eac465a42f91850bae3476e350873c61d5b8247',
+  P3:'a0e3e534a1d1363b2cfff4852f6362a1fa4e78d1ea5584043107d6add47e97cf',
+  P4:'caf40425f8ac7235d41cb071890b2ee0ec1ed346b671e5015a0dd00e63faa7b3'
+};
+const same=(a,b)=>resolve(a).toLowerCase()===resolve(b).toLowerCase();
+const requireOk=(v,msg)=>{if(!v)throw Error(msg)};
+const invalid='旧版资料、数据库或版本记录不一致。请保留原目录，联系保管人。';
+const inUse='仍有未结束的场次，请先回旧版处理。未切换数据库。';
+function local(path,folder=false){
+  requireOk(existsSync(path)&&same(path,realpathSync(path))&&
+    (folder?lstatSync(path).isDirectory():lstatSync(path).isFile()),invalid);
+  return path;
+}
+function readOld(dir) {
+  const read=(name,expected)=>{
+    const bytes=readFileSync(local(join(dir,name)));
+    if(expected!==undefined)requireOk(expected===digest(bytes),invalid);
+    try{return JSON.parse(bytes.toString('utf8'))}catch{throw Error(invalid)}
+  };
+  const pin=read('deployment-lock.json');
+  requireOk(typeof pin.release==='string'&&pin.build===digest(pin.program+'\0'+pin.release),invalid);
+  const r=read('release.json',pin.release);
+  requireOk(r.study==='HCII1103' && r.stage==='S2' && r.source==='SITE_CONFIRMED' &&
+    r.delivery==='PAPER' && r.build===pin.program && r.cap===20 &&
+    r.limitType==='STAGE_ASSIGNMENTS' && r.scoring==='M30-RIASEC-0-4-HOLD' &&
+    [r.siteSha256,r.configSha256,r.docsSha256].every(x=>/^[a-f0-9]{64}$/.test(x)),invalid);
+  const site=read('site.json',r.siteSha256);
+  const config=read('config.json',r.configSha256);
+  const rev=Object.keys(earlier).find(k=>earlier[k]===pin.program);
+  const expected=join(dirname(dir),'HCII1103-Study2-v4'+(rev==='P1'?'':'-'+rev));
+  requireOk(rev&&same(dir,expected)&&config.config_version==='S2-A-4.2-'+rev,invalid);
+  requireOk(site.basis==='USER_REPORTED'&&site.writtenApprovalOrExemptionReported===true&&
+    site.questionnaireAndScoringMatchReported===true&&site.paperConsentAndDebriefReported===true&&
+    site.onlyStationReported===true&&site.questionnaireSha256===paperItemsHash&&
+    equal(read('docs.json',r.docsSha256),paperDocuments()),invalid);
+  const now=paperConfig();
+  // Only the version, activity clues and stated goals changed in config.json.
+  for(const [i,t] of now.tasks.entries())for(const [j,o] of t.options.entries()){
+    const prev=config.tasks?.[i]?.options?.[j];
+    requireOk(prev?.activity_id===o.activity_id,invalid);
+    prev.clue=o.clue;prev.goal_contribution=o.goal_contribution;
+  }
+  requireOk(equal({...config,config_version:now.config_version},now),invalid);
+  const data=local(join(dir,'data'),true);
+  requireOk(lstatSync(local(join(data,'keys.json'))).size>0,invalid);
+  const db=new DatabaseSync(local(join(data,'SITE_CONFIRMED-S2.sqlite')),{readOnly:true});
+  try {
+    const scalar=sql=>db.prepare(sql).get().v;
+    requireOk(db.prepare('PRAGMA quick_check').get().quick_check==='ok'&&
+      scalar('SELECT build AS v FROM deployment')===pin.build,invalid);
+    requireOk(!scalar("SELECT count(*) AS v FROM sessions WHERE json_extract(data,'$.stage') IS NOT 'ended'"),inUse);
+    requireOk(!db.prepare('SELECT halt FROM gate ORDER BY rowid DESC LIMIT 1').get()?.halt,
+      '旧版已暂停分配，不能通过换版本重新开始。请联系协调员。');
+    const counts=db.prepare('SELECT (SELECT count(*) FROM sessions) AS sessions,'+
+      '(SELECT count(*) FROM slots WHERE person IS NOT NULL) AS assigned,'+
+      '(SELECT count(*) FROM audit) AS events').get();
+    requireOk(counts.assigned<=counts.sessions&&(!counts.events||counts.sessions),invalid);
+    return {site,rev,build:pin.build,counts};
+  }finally{db.close()}
+}
+
+export async function upgrade({pointer,dest,program,validate,api,stop,trialsOnly}){
+  const storage=dirname(dest);
+  const original=readFileSync(local(pointer),'utf8').trim();
+  requireOk(isAbsolute(original)&&same(dirname(original),storage),invalid);
+  const dir=local(original,true);
+  requireOk(!existsSync(dest),'P5 目录已存在但未被选中。请联系保管人核对，不要删除任何目录。');
+  const prior=readOld(dir);
+  const backup=pointer+'.'+prior.rev+'.keep';
+  requireOk(!existsSync(backup),'已存在此前的升级记录。请保留原件，联系保管人。');
+  const hasRows=Object.values(prior.counts).some(Boolean);
+  requireOk(!hasRows||trialsOnly,'旧库有 '+prior.counts.sessions+' 场记录。请先区分内部试用和正式数据。没有切换版本。');
+  const live=await api(4325,'status');
+  if(live){
+    requireOk(live.single&&live.source==='SITE_CONFIRMED'&&live.build===prior.build,invalid);
+    requireOk(!live.active,inUse);
+    requireOk(live.available||hasRows&&trialsOnly,'旧版已停止分配。');
+    stop();
+    for(let i=0;i<30 && await api(4325,'status');i++)await wait(100);
+  }
+  const unchanged=async()=>{
+    requireOk(!await api(4325,'status')&&!await api(4326,'status'),'原服务还在运行，请先关闭原工作台。');
+    requireOk(readFileSync(local(pointer),'utf8').trim()===original&&equal(readOld(dir),prior),
+      '准备期间旧库发生了变化。请先核对旧版状态。');
+  };
+  await unchanged();
+  const tmp=mkdtempSync(join(storage,'site-prep-'));
+  const write=(name,value)=>{
+    const bytes=Buffer.from(JSON.stringify(value,null,2)+'\n');
+    writeFileSync(join(tmp,name),bytes,{flag:'wx',mode:0o600});
+    return digest(bytes);
+  };
+  const siteSha256=write('site.json',{...prior.site,revision:'P5',revisionAt:new Date().toISOString(),
+    revisionBasis:'USER_DIRECTIVE',revisionScope:'P5 presentation and task wording. Prior paper workflow retained.',
+    previousBuild:prior.build,priorRecords:hasRows?'OPERATOR_CONFIRMED_TRIALS_ONLY':'EMPTY',
+    previousCounts:prior.counts,documentsIndependentlyReviewed:false});
+  const configSha256=write('config.json',paperConfig()),docsSha256=write('docs.json',paperDocuments());
+  write('release.json',{study:'HCII1103',stage:'S2',source:'SITE_CONFIRMED',delivery:'PAPER',
+    cap:20,limitType:'STAGE_ASSIGNMENTS',scoring:'M30-RIASEC-0-4-HOLD',build:program,
+    siteSha256,configSha256,docsSha256});
+  const checked=validate(tmp);
+  await unchanged();
+  requireOk(!existsSync(dest)&&!existsSync(backup),invalid);
+  renameSync(tmp,dest);
+  requireOk(validate(dest).build===checked.build,invalid);
+  const next=pointer+'.P5.tmp';
+  writeFileSync(next,dest,{flag:'wx',mode:0o600});
+  copyFileSync(pointer,backup,constants.COPYFILE_EXCL);
+  renameSync(next,pointer);
+  console.log(prior.rev+' 已单独保留，原有场次不会计入 P5。P5 使用本机新密钥。');
+}

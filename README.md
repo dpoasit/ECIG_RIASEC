@@ -1,4 +1,46 @@
-# Study 2 · 潮汐方舟 v4.2 P1
+# Study 2 · 潮汐方舟 v4.2 P5
+
+### 给队友的 Codex　从旧版换到 P5
+
+本批只用一台电脑收集，名额不会在电脑之间同步。请先核对这台电脑已被指定、其他电脑没有开始本批正式实验，旧版无人作答。关闭旧版浏览器标签页。使用原来的 Windows 账户、Git 和 Node.js 24。无需安装 npm 依赖。
+
+**1　取得实验版**　单独克隆 study2-demo，保留旧文件夹和未提交的修改。若下面的目标目录已存在，先核对来源、分支和改动，避免覆盖。请保留新目录，快捷方式会从这里启动。每一步成功后再往下走。
+
+```powershell
+git clone --single-branch --branch study2-demo https://github.com/dpoasit/ECIG_RIASEC.git "$HOME\Documents\HCII1103\ECIG_RIASEC-P5"
+Set-Location -LiteralPath "$HOME\Documents\HCII1103\ECIG_RIASEC-P5"
+node .\study2\v4\server.mjs --fingerprint
+```
+
+完整程序指纹应为 `126f9d3df3ca1060bbf6dcdff92ad2fbd5b901807b1be2fdecbfdc6a73d51d93`。如果已经有干净的 P5 副本，确认没有学生在做实验后，可在该分支执行 `git pull --ff-only origin study2-demo`，再核对指纹。
+
+**2　升级旧电脑**　旧版已能正式开始时运行以下命令。它会做模拟检查，核对原纸质流程、问卷和本机状态，关闭空闲旧服务，保留原库，建立独立 P5 目录和新密钥，再更新桌面快捷方式。已正确安装 P5 时重复执行会沿用现有库和进度。
+
+```powershell
+node .\study2\v4\station.mjs --upgrade --only-station
+```
+
+- 如提示旧库有记录，先停下。仅当负责人已核对这些场次**全是已结束的内部试用**时，才可在同一条升级命令末尾追加 `--trials-only` 重试。程序无法从作答判断谁在试用。旧版记录不会进入 P5。
+- 若有未结束场次、正式记录、来源不明、暂停分配、库不一致或旧配置丢失，保留原件，由保管人核对。不要删库、清进度或改用首次安装。
+- 只有从未部署过正式场次的电脑才走下方「首次安装」。升级成功直接做第 3 步。
+
+**3　验收**　双击桌面「潮汐方舟实验工作台」，核对[学生首页](http://127.0.0.1:4325/)只有「开始」，再运行以下命令。看到 P5、`SITE_CONFIRMED / PAPER`、30 题和 4325 已就绪才交付。只打开首页，**不要点击「开始」试机**。向负责人报告版本、快捷方式和检查结果，勿发送角色密钥、数据库或作答。
+
+```powershell
+node .\study2\v4\station.mjs --inspect
+```
+
+### 首次安装或单独演练
+
+全新电脑只有在负责人已指定本机为唯一采集设备，并确认本次书面批准或豁免适用、30 题及计分已核对、同意书和结束说明在现场以纸质提供时，才执行下方安装命令。将 $teamReference 设为真实的内部确认记录代号，使用英文字母、数字、点、短横线或下划线。不得使用姓名或编造审批号。完成后按上方第 3 步验收。
+
+```powershell
+node .\study2\v4\station.mjs --install --confirmed-paper --only-station --reference $teamReference
+```
+
+只需测试可运行 `node .\study2\v4\station.mjs --check`。完整演练用 `node .\study2\v4\station.mjs --practice`，进程运行时打开 [4327 演练页](http://127.0.0.1:4327/#student)，只填虚构答案。演练使用临时库，不占正式名额。
+
+### 现场怎么用
 
 双击桌面「潮汐方舟实验工作台」，本机直接进入[学生首页](http://127.0.0.1:4325/)。完成纸质知情同意后再把电脑交给学生。点「开始」会建正式场次，打开或刷新首页不会。个人试玩请用离线预览。
 
@@ -6,30 +48,7 @@
 
 如果关机或网页打不开，重新双击同一快捷方式。作答保存失败时保留原页，重连后回原页点「重新保存」，计时可能继续。正式服务运行时，研究人员可进入[主持人页](http://127.0.0.1:4325/host)接回未完成场次或[保管人页](http://127.0.0.1:4325/keeper)备份和导出。需要相应角色密钥。
 
-### 给队友的 Codex · Windows 首次接手
-
-1. 用 Git 拉取本仓库的 `study2-demo` 分支。默认分支是原项目。先看工作区，保留未提交改动和现有实验目录。如果已有正在使用的版本，不要在原目录切换分支。需要新副本时使用下面的独立子目录，避免将仓库直接放在账户根目录。不要下载 ZIP 或批量格式化。
-2. 安装 Git 和 Node.js 24，使用实际操作实验的 Windows 账户。无需 npm 依赖。以下命令从仓库根目录执行。
-3. **只试跑**时用 `--check` 做自动测试。要自己完整走一遍，执行 `--practice`，进程运行时打开 [4327 纸质流程演练](http://127.0.0.1:4327/#student)。只填虚构答案。它使用临时测试库，不占正式名额。测试结束停止该进程即可。
-
-```powershell
-git clone --branch study2-demo --single-branch https://github.com/dpoasit/ECIG_RIASEC.git "$HOME\Documents\HCII1103\ECIG_RIASEC"
-Set-Location -LiteralPath "$HOME\Documents\HCII1103\ECIG_RIASEC"
-node .\study2\v4\station.mjs --check
-node .\study2\v4\station.mjs --practice
-```
-
-**正式换机前**，需要负责人指定本机为这批唯一采集电脑，确认此前没有在其他电脑开始过这批正式场次。建议原机协调员在[协调员页](http://127.0.0.1:4325/coordinator)停止新分配。若原机已有场次，保留原部署，由数据保管人负责迁移，不能从零重开。两台电脑不会联网核减同一份名额。
-
-只有在团队明确确认本次书面批准或豁免适用、30 题及计分已核对、同意书和结束说明在现场以纸质提供时，使用以下安装命令。将 `$teamReference` 设为实际的内部确认记录代号，只用英文字母、数字、点、短横线和下划线。不得填姓名、邮箱或临时编造的批件号。仅凭本说明不能推定团队已经确认。
-
-```powershell
-node .\study2\v4\station.mjs --install --confirmed-paper --only-station --reference $teamReference
-```
-
-安装器会重新跑合成检查，核验版本，创建或复用本机配置，启动服务并安装桌面快捷方式。系统会自行生成本机角色密钥。缺少旧配置、目录异常、已有其他版本或遇到正在进行的场次时，保留原件，先排查。安装器不重置数据库。若提示 4326 冲突，先确认无场次，回原版工作台正常关闭旧服务。不要手工清空数据目录。
-
-**交付前检查**　打开桌面「潮汐方舟实验工作台」，再执行 `node .\study2\v4\station.mjs --inspect`。应看到 `SITE_CONFIRMED / PAPER` 和 `4325`，首页只有「开始」。核对状态即可，切勿用正式入口试填。告诉队友快捷方式、保存位置和检查结果，不发送密钥。程序指纹在两台电脑上相同，部署指纹会因现场配置而异。
+04 总览保留三个地点。点地点或用「上一段」「下一段」切换已选经历，每次显示一段。点图看已确认步骤。可以提前结束回看，最多 4 分钟。05 收起资料，独立写作最多 8 分钟。写作锁定后，06 逐条判断，可再次点图，理由可留空。两组共用这些页面，按实际情况标明谁动手。
 
 ### 备用入口
 
@@ -41,13 +60,13 @@ node .\study2\v4\station.mjs --install --confirmed-paper --only-station --refere
 | 走完整流程 | `00_双击启动Study2演练.cmd` | 对应工作台 5，打开本机 4324。只填虚构信息。 |
 | 主持正式场次 | `00_双击启动Study2正式场次.cmd` | 对应工作台 1。已部署的电脑进入 4325。未配置的电脑仅供负责人维护。 |
 
-**正式使用前**　确认本机 v4.2 P1 程序指纹以 `67e228d90275` 开头。其他版本请单独核对。正式材料、数据库、密钥和随机分配进度只保存在各自的电脑上，拉取代码不会同步这些内容。同一批次使用一台指定电脑，别在第二台机器另起同一批的随机分配。换机接续前需要由保管人核对迁移和恢复。
+**正式使用前**　确认本机 v4.2 P5 程序指纹以 `126f9d3df3ca` 开头。其他版本请单独核对。正式材料、数据库、密钥和随机分配进度只保存在各自的电脑上，拉取代码不会同步这些内容。同一批次使用一台指定电脑，别在第二台机器另起同一批的随机分配。换机接续前需要由保管人核对迁移和恢复。
 
 本机纸质流程使用 `SITE_CONFIRMED`，表示负责人已确认 Study 2 适用的书面批准或豁免、题本与计分匹配、同意及结束说明在现场发放。原件由研究团队另存。该来源与电子材料模式 `AUTHORIZED` 及测试 `SYNTHETIC` 分开。安装文件与仓库均不携带这台电脑的确认记录。无配置的新电脑双击时仅供演练。
 
 本阶段在一台电脑上最多分配 20 次。每 4 次两组各 2 次，分配后退出不补名额。阶段上限不代表最终样本数。回看区分亲手操作和观看演示，不判断职业人格。
 
-保存位置为 `%LOCALAPPDATA%\HCII1103\Study2\Storage\HCII1103-Study2-v4\data` 下的 `SITE_CONFIRMED-S2.sqlite`。不要移动正在使用的库。收工请用保管人页面备份、导出并核对场次。不要将正式配置、密钥、数据、录音或导出放入 Git。
+保存位置为 `%LOCALAPPDATA%\HCII1103\Study2\Storage\HCII1103-Study2-v4-P5\data` 下的 `SITE_CONFIRMED-S2.sqlite`。不要移动正在使用的库。收工请用保管人页面备份、导出并核对场次。不要将正式配置、密钥、数据、录音或导出放入 Git。
 
 ### 继续开发
 
@@ -58,6 +77,7 @@ node study2/v4/test-branches.mjs
 node study2/v4/test-engine.mjs
 node study2/v4/test-paper.mjs
 node study2/v4/test-engine.mjs --paper
+node study2/v4/test-upgrade.mjs
 node study2/v4/test-desk.mjs
 node study2/v4/build-offline.mjs
 ```

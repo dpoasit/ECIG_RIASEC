@@ -11,6 +11,9 @@ const data = name => JSON.parse(read(name + ".json"));
 const cfg = data("config");
 assert.equal(cfg.source_status, "SYNTHETIC");
 assert.equal(cfg.formal_mode_enabled, false);
+const revision = read("engine.mjs").match(/config_version:\s*"S2-A-(\d+\.\d+)-(P\d+)"/);
+assert.ok(revision, "Missing Study 2 release version");
+const label = "v"+revision[1]+" "+revision[2];
 const build = execFileSync(process.execPath, [fileURLToPath(file("server.mjs")), "--fingerprint"],
   {encoding:"utf8", windowsHide:true}).trim();
 assert.match(build, /^[a-f0-9]{64}$/);
@@ -22,7 +25,8 @@ const config = JSON.stringify({source:"SYNTHETIC",tasks:cfg.tasks,labs,times:cfg
 const index = read("index.html");
 const header = index.slice(index.indexOf("<header>"), index.indexOf("</header>")+9)
   .replace("工作活动兴趣研究", "潮港日志")
-  .replace("SYNTHETIC · 仅限虚构信息 · v4.2", "离线预览 v4.2 · 不计时，不保存");
+  .replace(/SYNTHETIC · 仅限虚构信息 · v[\d.]+/, "离线预览 "+label+" · 不计时，不保存");
+assert.ok(header.includes("离线预览 "+label));
 const css = [...index.matchAll(/<link rel="stylesheet" href="\/([\w.-]+\.css)"\s*\/>/g)]
   .map(([,name]) => read(name)).join("\n");
 assert.ok(css.includes(".opening"));
@@ -34,6 +38,7 @@ const js = name => {
     const end = source.indexOf("function preview(");
     assert.ok(start > 0 && end > start);
     source = (source.slice(0,start) + source.slice(end))
+      .replace(/任务预览 v[\d.]+/, "任务预览 "+label)
       .replaceAll("location.replace('/')", "location.reload()")
       .replace("并进入回看吗", "并结束预览吗")
       .replace("阅读期间计时继续。","");
@@ -47,7 +52,7 @@ const page = `<!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>潮汐方舟 v4.2 · 离线预览</title>
+<title>潮汐方舟 ${label} · 离线预览</title>
 <style>${css}
 .opening .peek{display:flex;flex-wrap:wrap;gap:16px}
 .opening .peek button{padding:14px 24px;font-size:17px}

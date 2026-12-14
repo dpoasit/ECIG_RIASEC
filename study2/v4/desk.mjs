@@ -234,8 +234,8 @@ async function main(cmd,mode) {
   if(cmd==='--worker' && ['study','demo'].includes(mode))return worker(mode);
   if(cmd==='folder')return openFolder();
 
-  if(cmd==='stop'){
-    for(const type of ['study','demo']){
+  if(cmd==='stop'||cmd==='stop-study'){
+    for(const type of (cmd==='stop-study'?['study']:['study','demo'])){
       try {
         const result=await launch(type,true);
         console.log(type==='study'?'正式与配置':'演练',result?.foreign?'由旧窗口启动，请在原窗口关闭。':result?'已关闭。':'未由工作台启动。');
@@ -248,7 +248,7 @@ async function main(cmd,mode) {
   const rehearsal=cmd==='demo'||(student&&!releaseFolder());
   if(student&&rehearsal){
     check(!existsSync(join(base,'release-v3.path')) &&
-      !existsSync(join(defaultRoot,'HCII1103-Study2-v4')) && !await status(study),
+      !existsSync(join(defaultRoot,'HCII1103-Study2-v4')) && !existsSync(join(defaultRoot,'HCII1103-Study2-v4-P2')) && !existsSync(join(defaultRoot,'HCII1103-Study2-v4-P3')) && !existsSync(join(defaultRoot,'HCII1103-Study2-v4-P4')) && !existsSync(join(defaultRoot,'HCII1103-Study2-v4-P5')) && !await status(study),
       '检测到既有正式目录或服务。请让负责人核对当前版本及保存位置。');
   }
   const result=await launch(rehearsal?'demo':'study');

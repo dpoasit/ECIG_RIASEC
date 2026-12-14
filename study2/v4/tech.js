@@ -50,8 +50,8 @@
         else note=s.msg||(s.held?'点下方同一侧的插座。':'先选上方的'+(a?'电量表':'电池')+'，两边都要接好。');
       }else if(n===1){
         name=a?'开灯检查电量':'用测试灯检查电量';
-        prompt='点下方两个按钮，分别试两种开灯方式。对比右边两次记录，再在左图点电量不足的那一行。';
-        tip='正常的电池，两次测试都应该显示 5 格。';
+        prompt='下方两个开灯按钮各点一次。看右边的两次记录，再到左边点电量下降的那一行。';
+        tip='电池正常时，两次都应显示 5 格。';
         const loads=a?['小灯','主灯']:['一盏灯','两盏灯'];
         if(k==='low'||k==='high'){s.load=k;if(!choices.includes(k)){choices.push(k);s.mark=''}}
         if(k==='L'||k==='R')s.mark=swap(s.mark,k);
@@ -110,7 +110,7 @@
       const parts=a?['滚筒 · 短','滚筒 · 长']:['传送带 · 入口','传送带 · 出口'];
       if(n===0){
         name=a?'装好两节滚筒':'接好两段传送带';
-        prompt=a?'两节滚筒分长短。先点下面一节，再点上面写着同一个字的缺口。两节都要装好。':'先点下面的传送带，再点上面同名的缺口。入口和出口各装一段。';
+        prompt=a?'先点下方的滚筒，再点上方标有相同字样的缺口。长、短滚筒各装一节。':'先点下方的传送带，再点上方标有相同字样的缺口。入口和出口各装一段。';
         tip='货箱从左往右走。点一下装好的零件就能拆下来。';
         if(k.startsWith('p')&&!choices.includes(k[1]))s.held=swap(s.held,k[1]);
         if(k.startsWith('z')){
@@ -133,7 +133,7 @@
       }else if(n===1){
         name='调平后试送空箱';
         prompt='点「升起」或「降下」，把两段都调到 0 格。再点「试送空箱」，看箱子往哪儿走。';
-        tip='0 格就是和两端一样高。正数表示太高，负数表示太低。';
+        tip='0 格表示和两端一样高。正数表示太高，负数表示太低。';
         if(!s.level)s.level=a?[1,-2]:[-1,2];
         if(/^h/.test(k)){const i=+k[1];s.level[i]=Math.max(-2,Math.min(2,s.level[i]+(k[2]==='u'?1:-1)));s.tested=false}
         if(k==='run')s.tested=true;
@@ -152,8 +152,8 @@
         if(pass){code=(a?'roller':'belt')+'.level';note='空箱通过了，但快到出口时偏向一边。';anim=true}
         else note=s.tested?'还没调平，请看两段上面的数字。':'两段都调到 0 格后，点「试送空箱」。';
       }else{
-        name=final?'补给又能送上船了':x?'让挡板扶住箱子':'在托盘两边放箱子';
-        prompt=final?'箱子沿着传送台中间走，顺利到了出口。':x?'点上、下两块挡板，让它们都靠近中间的黄线。再点「试送货箱」。':'左边有四个放箱子的空位。在黄线上下各点一个，两箱离黄线要一样远。再点「试送货箱」。';
+        name=final?'补给又能送上船了':x?'用挡板防止箱子跑偏':'在托盘两边放箱子';
+        prompt=final?'箱子沿着传送台中间走，顺利到了出口。':x?'分别点上、下两块挡板，让它们靠近中间的黄线。再点「试送货箱」。':'在左边四个空位中，选黄线上下各一个。两箱离黄线要一样远。再点「试送货箱」。';
         tip=final?(a?'每节滚筒都能单独更换。':'两段传送带接在一起，箱子不会卡在接头处。'):x?'绿色虚线是挡板要到的位置。再点一下就能移回去。':'两个箱子一样重。都放内侧或都放外侧都行。再点一下可以取走。';
         if(final){s.tested=true;s.picks=x?['top','bottom']:answers[2]==='outer'?['0','3']:['1','2']}
         if(k==='run')s.tested=true;
@@ -192,9 +192,9 @@
       const hour=i=>'05:'+String(10+i).padStart(2,'0'),event=a?2:3,time=hour(event);
       if(n===0){
         const label=a?['第一次闪光','第二次闪光']:['启动','停止'];
-        name=a?'按闪光时间对齐':'对准电机启动或停止的时间';
-        prompt='上图按船上的时间记，下图按设备的时间记。先点上图的一个按钮，再点下图中同名的按钮。';
-        tip='任选一对就可以。对齐后，另一对也会上下对齐。';
+        name=a?'按闪光时间对准两张图':'按启动或停机时间对准两张图';
+        prompt='船上和设备上的时钟不同步。先点上图的一个按钮，再点下图里文字相同的按钮。';
+        tip='选一对就够了。两张图对齐后，就能比较同一时刻的记录。';
         if(k)s[k[0]]=swap(s[k[0]],k[1]);
         const good=s.u&&s.v&&s.u===s.v;
         art=txt(30,24,'船上的时钟',sun,16,'start')+txt(30,166,a?'主灯亮度':'电机转速',mint,16,'start');
@@ -207,7 +207,7 @@
         else note=s.u&&s.v?'上下两个按钮的名字要一样。':'在上下两图中各选一个同名按钮。';
       }else if(n===1){
         name='对照报警时间';
-        prompt='先点上图里绿线离虚线最远的那一分钟，再点下面时间相同的记录。';
+        prompt='在上图点绿线离虚线最远的那一分钟，再点下方同一时间的值班记录。';
         tip='虚线表示平时的水平。绿线离它越远，变化就越大。';
         if(k.startsWith('w')){s.win=swap(s.win,k[1]);s.rev=!!s.log;}
         if(k.startsWith('e')){s.log=swap(s.log,k[1]);s.rev=!s.win;}
@@ -223,13 +223,13 @@
         else note=s.win&&s.log?(s.win!=event?'看看哪一段的绿线离虚线最远。':'请选和上图同一分钟的记录。'):'上面点变化最大的一分钟，下面点对应记录。';
       }else{
         name=final?'找到了故障线路':x?'查两条线路的读数':'查值班员看到了什么';
-        prompt=final?'断开 B 线后，方舟的主灯不再闪了。':'先点左边 '+time+' 的'+(x?'异常读数':'亲眼看到的情况')+'，再点右边对应的开关，断开这条线路。';
-        tip=x?'正常读数是 4 到 6 格。请看清报警时间，其他时间的读数不算。':'要找的是报警那一分钟，值班员亲眼看到的情况。';
+        prompt=final?'断开 B 线后，方舟的主灯不再闪了。':!game?'报警时间是 '+time+'。系统根据'+(x?'当时的异常读数':'当时值班员亲眼看到的情况')+'，断开出问题的线路。':'报警时间是 '+time+'。先在左边选出'+(x?'当时的异常读数':'当时值班员亲眼看到的情况')+'，再点右边对应的开关，断开这条线。';
+        tip=x?'正常读数是 4 到 6 格。只看报警那一分钟的记录。':'每条线都有指示灯。只看报警时的现场记录，别人转述的不算。';
         if(final){s.doc='2';s.cut='B'}
         if(k[0]==='d')s.doc=swap(s.doc,k[1]);
         if(k[0]==='f')s.cut=swap(s.cut,k[1]);
         const ok=s.doc==='2'&&s.cut==='B';
-        art=txt(30,31,(a?'主灯变暗':'电机转快')+'  ·  '+time+'  ／  '+(x?'仪表读数':'现场记录'),sun,17,'start')+panel(461,14,245,262);
+        art=txt(30,31,(a?'主灯变暗':'电机加速')+'  ·  '+time+'  ／  '+(x?'仪表读数':'现场记录'),sun,17,'start')+panel(461,14,245,262);
         const records=[[hour(event-1),'A',x?'2 格':'亲眼看见灯闪'],[time,'A',x?'5 格':'听说上次灯闪'],[time,'B',x?'2 格':'亲眼看见灯闪']];
         records.forEach(([t,r,detail],i)=>{
           const on=s.doc==i;
@@ -262,8 +262,8 @@
       };
       if(n<=1){
         name=n===1?'哪边现在能走？':a?'把四条消息按时间排好':'找到原消息和转发消息';
-        prompt=n===1?'涨潮后，哪条路还能走？点出两条来自不同地方、都说这条路能走的现场消息。':a?'按时间从早到晚，依次点这四条消息。下方会显示你选的顺序。':'一条消息被转发了。点选原消息和转发的那一条，下方会显示你选的两条。';
-        tip='18:10 涨潮。'+(n===1?'转发旧消息不算重新去现场查过。':a?'再点一次选中的消息可以取消。':'原消息和转发消息右下角的编号相同。');
+        prompt=n===1?'涨潮后哪条路还能走？选两条来自不同地点的现场消息，两条都要说同一条路能走。':a?'按时间从早到晚，依次点这四条消息。下方会显示你选的顺序。':'有一条消息被转发了。点出原消息和转发的那条消息，下方会显示你的选择。';
+        tip='18:10 涨潮。'+(n===1?'转发旧消息不代表有人重新去过现场。':a?'再点一次选中的消息可以取消。':'原消息和转发消息右下角的编号相同。');
         if(k[0]==='r')toggle(choices,k[1],a&&n===0?4:2);
         const q=choices.join(''), timeline=a&&n===0, good=timeline?q==='bacd':n===0?['bd','db'].includes(q):['ac','ca'].includes(q);
         art=txt(28,27,'18:10 涨潮',sun,17,'start')+txt(687,27,timeline?'已排序  '+choices.length+' 条':'已选  '+choices.length+' 条',fog,16,'end')+
@@ -274,12 +274,12 @@
           return move(xx,253,box(-72,-26,144,50,rr?'#20554f':ink,good?mint:dim)+
             txt(0,5,rr?rr[1]+'  '+rr[4]:'空位 '+(i+1),rr?white:fog,16));
         });
-        if(good){code=timeline?'timeline':n===0?'source':q;note=timeline?'四条消息已经按时间排好了。':n===0?'两条消息说的都是西边那次检查。':'门岗和货运台都确认东边能走。'}
+        if(good){code=timeline?'timeline':n===0?'source':q;note=timeline?'四条消息已经按时间排好了。':n===0?'两条消息说的是同一件事，只有一次现场记录。':'门岗和货运台都确认东边能走。'}
         else note=choices.length<(timeline?4:2)?'点消息选中，再点一次取消。':timeline?'看看四条消息的时间，是从早到晚吗？':n===0?'看看两条消息右下角的编号是否相同。':'找出 18:10 后两条来自现场的消息。';
       }else{
-        name=final?'接班人拿到了路线图':x?'标出最后查看的时间':'标出消息来源';
+        name=final?'接班人拿到了路线图':x?'标出最后去现场查看的时间':'标出消息来源';
         prompt=final?'接班的人知道东边能走，西边还没确认。':'先点下方的一张标签，再点图上的东侧或西侧。每边各贴一张，剩下一张不用。';
-        tip=x?'用最后一次有人去现场查看的时间。转发时间不算。':'看看哪边有两处发来的现场消息，哪边还缺涨潮后的消息。';
+        tip=x?'看每条路最后一次有人到现场查看的时间。转发时间不算。':'看看哪边有两个地方发来的现场消息，哪边还缺涨潮后的消息。';
         if(final){s.e='b';s.w='a'}
         if(k[0]==='t')s.held=swap(s.held,k[1]);
         if(k==='e'||k==='w'){
@@ -296,7 +296,7 @@
             txt(210,y+17,i?'西侧':'东侧',white,16)+
             move(281,y,(function(){const plate=box(0,0,385,45,u?'#225b55':ink,u?mint:dim)+txt(192,29,t||'＋  贴标签',u?white:fog);return final?plate:click(j,i?'西侧':'东侧',plate)})());
         });
-        art+=final?txt(360,251,x?'已标出最后查看的时间':'已标出消息来源',mint,19):labels.map((l,i)=>key('t'+'abc'[i],22+i*228,221,218,l,s.held==='abc'[i],52)).join('');
+        art+=final?txt(360,251,x?'已标出最后去现场查看的时间':'已标出消息来源',mint,19):labels.map((l,i)=>key('t'+'abc'[i],22+i*228,221,218,l,s.held==='abc'[i],52)).join('');
         if(ok&&!s.held){code=x?'dates':'proof';note='东边能走，西边还没确认。'}
         else note=s.msg||(s.held?'点东侧或西侧贴上标签。':s.e&&s.w?'检查一下，别把转发的旧消息当成新消息。':'先点下面的标签。');
       }
@@ -306,29 +306,29 @@
       // asking a participant to click controls disabled during playback.
       const demo={
         K17:[
-          a?'系统把两个电量表分别接到同一侧的插座。':'系统把两块电池放到测试台上，左右位置不变。',
-          '系统分两次开灯。请对比两次记录，看看哪边的电量降了。',
-          (x?'系统选一块 5 格的电池，':'系统选两块电池，合起来正好 5 格，')+'换下电量不足的那一侧，再试开主灯。'
+          a?'系统把左右两个电量表各接到对应的插座上。':'系统把两块电池放到测试台上，左右位置不变。',
+          '系统分两次开灯。看看右边的测试记录，哪边的电量下降了？',
+          (x?'系统选一块 5 格的电池，':'系统选两块电池，合起来正好 5 格，')+'换掉电量不足的电池，再试开主灯。'
         ],
         K66:[
-          a?'系统看滚筒上的「长」或「短」，分别装进标着同一个字的缺口。':'系统把两段传送带分别装在入口和出口。',
+          a?'系统按「长」和「短」的标记，把两节滚筒装进对应的缺口。':'系统把两段传送带分别装在入口和出口。',
           '系统把两段都调到 0 格，再试送空箱。看看箱子到出口时往哪儿走。',
           x?'系统把两块挡板移到绿色虚线处，再试送货箱。':'系统把两箱同样重的货放在黄线两边，离黄线一样远，再试送一次。'
         ],
         K42:[
-          '上图按船上的时间记，下图按设备的时间记。系统用一对同名按钮对准时间。',
+          '船上和设备上的时钟不同步。系统在上下两张图中各选一个文字相同的按钮，对准时间。',
           '请看上图绿线离虚线最远的那一分钟。系统会找出下面时间相同的记录。',
-          '系统查找报警那一分钟的'+(x?'异常读数':'亲眼看到的情况')+'，再断开出问题的线路。'
+          prompt
         ],
         K37:[
-          a?'系统把四条消息按时间从早到晚排好。下方可以看到顺序。':'系统找出原消息和转发消息。下方可以看到这两条。',
+          a?'系统会按发送时间把四条消息从早到晚排好。顺序显示在下方。':'系统在四条消息里找出原消息和转发的那一条。两条消息都会显示在下方。',
           '涨潮后，哪边还能走？系统找出两条来自不同地方、能证明同一条路可走的新消息。',
           '系统给东、西两边各贴一张标签，标明哪边能走，哪边还要查。'
         ]
       };
       prompt=demo[id][n];
       if(id==='K17')tip=['左边接左边，右边接右边。',tip,'左右两边各要 5 格。'][n];
-      if(id==='K66')tip=['货箱要从左边送到右边。','0 格就是和两端一样高。正数表示太高，负数表示太低。',x?'两边的挡板可以防止箱子跑偏。':'两箱货可以都放内侧，也可以都放外侧。'][n];
+      if(id==='K66')tip=['货箱要从左边送到右边。','0 格表示和两端一样高。正数表示太高，负数表示太低。',x?'两边的挡板可以防止箱子跑偏。':'两箱货可以都放内侧，也可以都放外侧。'][n];
       if(id==='K37'&&n===0&&a)tip='18:10 涨潮，之前能走的路可能被淹了。';
     }
     s.msg='';
@@ -398,5 +398,56 @@
       screen.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();handle(e)}});
     }
   }
-  window.ArkLab.tech={html,mount};
+  // Draw a confirmed board from the saved answer only. No live controls,
+  // timers, task callbacks or inferred retries are used in the review.
+  function snapshot(c,code){
+    if(!c || typeof code!=='string' || !code || !Array.isArray(c.valid) || !c.valid.includes(code))return '';
+    const {id,n,plan,change}=c;
+    if(![0,1,2].includes(n) || !['A','B'].includes(plan) ||
+       (n===2&&!['X','Y'].includes(change)) || !Object.hasOwn(scripts,id))return '';
+    const state={picks:[]};
+    let overlay='';
+    if((id==='K17'||id==='K66')&&n===0){
+      state.picks=[...code];
+      // Both positions end up filled. Mark their recorded order.
+      overlay=state.picks.map((side,i)=>{
+        const x=(id==='K17'?207:195)+(side==='r'?(id==='K17'?230:190):0);
+        const y=id==='K17'?31:55;
+        return dot(x,y,12,mint)+txt(x,y+5,i+1,ink,15);
+      }).join('');
+    }else if(id==='K17'){
+      if(n===1){
+        state.picks=code.split('.').slice(0,2);
+        state.mark='R';state.load=state.picks[1];
+      }else{
+        state.picks=[...code.split('.')[0]];
+        state.side='R';state.tested=true;
+      }
+    }else if(id==='K66'){
+      state.tested=true;
+      if(n===1)state.level=[0,0];
+      else state.picks=code==='guide'?['top','bottom']:code==='outer'?['0','3']:['1','2'];
+    }else if(id==='K42'){
+      if(n===0)state.u=state.v=code==='moon'||code==='stop'?'1':'0';
+      else if(n===1){
+        state.win=plan==='A'?'2':'3';state.log='1';state.rev=code.startsWith('sig.');
+        // Highlight the last confirmed match in the pair.
+        overlay=state.rev?tick(56+Number(state.win)*132,57):tick(432,216);
+      }else{state.doc='2';state.cut='B'}
+    }else if(id==='K37'){
+      if(n===0)state.picks=[...(plan==='A'?'bacd':'bd')];
+      else if(n===1)state.picks=[...code];
+      else{state.e='b';state.w='a'}
+    }
+    const f=bench(c,state,'');
+    if(f.code!==code)return '';
+    let art=f.art.replace(/<g class="tb-key [^>]*>/g,'<g>').replace(/ class="tb-(send|slide|cruise)"/g,'');
+    if(id==='K37'&&n===0&&code==='source'){
+      // This answer encodes the two sources as an unordered pair.
+      for(const i of [1,2])art=art.replace(txt(305,30,i,ink,16),tick(297,25).replace(mint,ink));
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 296" role="img" aria-label="'+
+      f.name+'"><rect width="720" height="296" fill="#0a2330"/>'+art+overlay+'</svg>';
+  }
+  window.ArkLab.tech={html,mount,snapshot};
 })();

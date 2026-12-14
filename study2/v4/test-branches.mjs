@@ -3,6 +3,40 @@ import assert from 'node:assert/strict';
 assert(!process.env.S2_RELEASE);
 const {fresh,change,view,labs,tick,cfg}=await import('./engine.mjs');
 assert.equal(cfg.source_status,'SYNTHETIC');
+const workByActivity=new Map(),examples=new Map();
+const activityFacts=(s,card,arm,route,n)=>{
+ const steps=card.seq.map(j=>s.logs[j-1]).filter(e=>e.event_type==='step');
+ assert.deepEqual(card.recap.frames,steps.map(({seq,detail,answer})=>({seq,title:detail,answer})));
+ assert.equal(card.recap.plan,s.rounds.at(-1).plan??null);
+ assert.equal(card.recap.change,s.rounds.at(-1).change??null);
+ assert.equal(card.recap.frames.length,n);
+ const done=n===3,actor=arm==='GAME'?'participant':'system';
+ assert.equal(card.actor,n?actor:'none');
+ assert.deepEqual(steps.map(e=>e.detail),route.steps.slice(0,n).map(r=>r.title));
+ assert(steps.every(e=>e.executor===actor&&e.activity_id===card.activity_id));
+ const execution=card.facts.filter(([k])=>['你动手做了','你做了','系统演示了'].includes(k));
+ const verb=arm==='SCENARIO'?'系统演示了':done?'你动手做了':'你做了';
+ const detail=steps.map(e=>e.detail).join('、');
+ assert.deepEqual(execution,n?[[verb,detail]]:[]);
+ if(n)assert(card.text.includes(detail));
+ if(arm==='SCENARIO')assert.doesNotMatch(card.text,/你动手做了|你完成了|你亲手|你做了/);
+ if(done){
+    assert(typeof card.work==='string'&&card.work.trim().length>0);
+    assert.doesNotMatch(card.work,/人格|实际型|现实型|研究型|艺术型|社会型|企业型|常规型|RIASEC|职业倾向|兴趣分数/i);
+    assert(card.text.includes(card.work));
+    assert(card.summary && card.example && card.text.endsWith("现实例子　"+card.example));
+    assert(!card.facts.flat().includes(card.example));
+    assert.doesNotMatch(card.example,/人格|实际型|现实型|研究型|艺术型|社会型|企业型|常规型|RIASEC|职业倾向|兴趣分数/i);
+    if(examples.has(card.activity_id))assert.equal(examples.get(card.activity_id),card.example);
+    examples.set(card.activity_id,card.example);
+    if(workByActivity.has(card.activity_id))assert.equal(card.work,workByActivity.get(card.activity_id));
+    workByActivity.set(card.activity_id,card.work);
+ }else{
+    assert(!card.summary && !card.example && !card.text.includes('现实例子'));
+    assert(!card.work,'未完成记录不应出现完整工作概述');
+    assert(card.text.includes('活动未完成'));
+ }
+};
 let cases=0,complete=0;
 for (const [eventIndex,t] of cfg.tasks.entries())for(const o of t.options){
  const id=o.activity_id,lab=labs[id];
@@ -25,6 +59,7 @@ for (const [eventIndex,t] of cfg.tasks.entries())for(const o of t.options){
      assert.equal(z.cards.length,p.chosen?1:0);
      if(z.cards.length){
        const [card]=z.cards;
+       activityFacts(z,card,arm,route,p.step);
        assert.equal(card.text.includes(route.reviewBenefit),!!p.displayed);
        assert.equal(card.text.includes(lab.plans[plan].reviewProblem),!!p.feedbackShown);
        if(arm==='SCENARIO')assert(!/你完成了|你亲手|你做了/.test(card.text));
@@ -53,13 +88,18 @@ for (const [eventIndex,t] of cfg.tasks.entries())for(const o of t.options){
      act("step",{step,answer:arm==="GAME"?row.valid.at(-1):row.valid[0]});timeout();
    }
    act('display');timeout();act('finish');
+   assert.equal(p.cards.length,1);
+   activityFacts(p,p.cards[0],arm,route,3);
    assert(p.cards[0].text.includes(route.reviewBenefit));
    assert.equal(p.cards[0].title,lab.plainTitle);
    assert.equal(p.cards[0].method,arm==='GAME'?'你亲手完成':'你选择，系统演示');
-   messages.push(p.cards[0].text.replaceAll('你亲手完成','你选择，系统演示'));
+   messages.push(p.cards[0].text.replaceAll('你亲手完成','你选择，系统演示').replaceAll('你动手做了','系统演示了'));
    complete++;
   }
   assert.equal(messages[0],messages[1]);
  }
 }
+assert.equal(workByActivity.size,12);
+assert.equal(new Set(examples.values()).size,12);
+assert.equal(complete,96);assert.equal(cases,864);
 console.log("SYNTHETIC · PASS",complete,"completed transitions and",cases,"timeout snapshots in memory");

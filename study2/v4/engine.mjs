@@ -27,7 +27,7 @@ export function paperDocuments() {
 }
 export function paperConfig() {
   return {
-    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P1",
+    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P5",
     candidate_only:false, formal_mode_enabled:true, tasks:demo.tasks,
     timing_seconds:demo.timing_demo_only_seconds,
     allocation:{method:"randomized_permuted_blocks",block_size:4,ratio:{GAME:1,SCENARIO:1}},
@@ -253,7 +253,7 @@ export function log(
   const t = Math.max(Date.now() - s.start, s.logs.at(-1)?.t_ms || 0);
   const inTask = s.stage === "task";
   const selected = !!id && inTask && id === s.chosen;
-  const card = ["judge","review_card_visible","judgment_shown"].includes(type)
+  const card = ["judge","review_card_visible","judgment_shown","picture_opened"].includes(type)
     ? s.cards.find((x) => x.id === detail) : undefined;
   s.logs.push({
     seq: s.logs.length + 1,
@@ -281,6 +281,60 @@ function enter(s, stage) {
   s.deadline = null;
   log(s, "enter_" + stage);
 }
+// These are plain work descriptions, not scores or trait inferences. Each must
+// describe all four complete routes. A partial record only shows observed facts.
+export const workActivities = Object.freeze({
+  K17:"检查设备哪里出了问题，换上合适的零件再试一次。",
+  K42:"对照两份记录，找出设备出问题的原因。",
+  K08:"设计线路的走向，用颜色和标记让人看懂怎么接线。",
+  K31:"把单据分好类、排好顺序，方便同事核对。",
+  K25:"教新同事对照清单，按箱号分货。",
+  K53:"和另一组商量谁来帮忙、什么时候搬货。",
+  K14:"查清哪些箱子已经检查过，分好货并标明发给谁。",
+  K66:"装好设备的零件，边试边调，让货物送得更稳。",
+  K37:"对照几条说法不同的消息，查清哪条路能走。",
+  K72:"设计路牌的位置和标记，让人一眼看懂哪条路能走。",
+  K49:"带新人走一遍路线，帮她记住下次怎么走。",
+  K20:"两组都要用车，商量先送什么、怎么送。",
+});
+check(options.size===Object.keys(workActivities).length &&
+  [...options.keys()].every(id=>workActivities[id]));
+// Illustrations of similar work, separated from the task trace. No occupation,
+// type or preference is inferred from a decision or from the route taken.
+export const everydayWork = Object.freeze({
+  K17:"检查一台开不了机的电脑，换个电源再试一次。",
+  K42:"电脑总是死机，查查每次死机时都在运行哪些软件。",
+  K08:"给展台画接线图，用不同颜色标出每条线。",
+  K31:"按日期和设备编号整理维修单，方便同事查找。",
+  K25:"教新同事对照订单，找出包裹里装错的商品。",
+  K53:"同时办两场活动，和另一组商量怎么分配人手和推车。",
+  K14:"按检查结果分拣快件，标明哪些能发走、哪些要留下。",
+  K66:"调好包装机的滚轮，用几个纸箱试试还会不会卡住。",
+  K37:"对照施工通知和现场照片，确认哪条路还能通行。",
+  K72:"给校园开放日画路线图，标出各个入口和转弯处。",
+  K49:"带新同事熟悉楼层，帮她记住去各个科室的路。",
+  K20:"两家店都在等货，和店员商量送货的顺序和时间。",
+});
+check(options.size===Object.keys(everydayWork).length &&
+  [...options.keys()].every(id=>everydayWork[id]));
+// Short summaries for comparing completed work across the three stops.
+export const workSummaries=Object.freeze({
+  K17:"检查设备，换零件再试", K42:"对照记录，查找原因",
+  K08:"设计线路，画出接线方法", K31:"分类整理，方便接班核对",
+  K25:"示范分货，教新人核对", K53:"和别组商量借人或借车",
+  K14:"核对检查结果，分拣货物", K66:"装好零件，边试边调",
+  K37:"比较消息，核实路况", K72:"设计标记，让人看懂路线",
+  K49:"陪新人走一遍，帮她记路", K20:"商量先送什么，安排车次",
+});
+check(options.size===Object.keys(workSummaries).length &&
+  [...options.keys()].every(id=>workSummaries[id]));
+// The three prompts appear only after the primary response has locked.
+// They do not create three additional fields or enter the independent text.
+export const reasonCues = Object.freeze([
+  "当时为什么这样选？",
+  "平时愿意做类似的事吗？",
+  "和问卷里的回答有关吗？",
+]);
 function makeCard(s) {
   // A disclosed or inspected choice is not a committed activity. Episode
   // pointers include only this attempt's facts, not adjacent previews.
@@ -306,14 +360,25 @@ function makeCard(s) {
   if(!complete && steps.length)facts.push([actor==="system"?"系统演示了":"你做了",steps.map(e=>e.detail).join("、")]);
   if(s.feedbackShown)facts.push(["遇到的问题",plan.reviewProblem]);
   if(revision)facts.push(["你接着选了",revision.title]);
+  if(complete)facts.push([actor==="system"?"系统演示了":"你动手做了",steps.map(e=>e.detail).join("、")]);
   if(!complete)facts.push(["进度","活动未完成。"]);
   else if(!shown)facts.push(["进度","步骤已做完，未记录结果展示。"]);
   else facts.push(["帮上了什么忙",route(s).reviewBenefit]);
+  // A recap is a reconstruction of confirmed work, not a screen capture.
+  // Hold a separate reference to each logged step. Never include attempts or
+  // unchosen continuations. Incomplete activities have only the confirmed prefix.
+  const recap={
+    plan:events.find(e=>e.event_type==="plan")?.answer ?? null,
+    change:events.find(e=>e.event_type==="adapt")?.answer ?? null,
+    frames:steps.map(e=>({seq:e.seq,answer:e.answer,title:e.detail})),
+  };
   const title=o.title;
-  const text=[title+"（"+method+"）",...facts.map(([k,v])=>k+"　"+v)].join("\n");
+  const work=complete ? workActivities[s.chosen] : undefined;
+  const example=complete ? everydayWork[s.chosen] : undefined;
+  const text=[title+"（"+method+"）",...(work?["工作内容　"+work]:[]),...facts.map(([k,v])=>k+"　"+v),...(example?["现实例子　"+example]:[])].join("\n");
   s.cards.push({
     id: uid(), event_id: current(s).event_id, activity_id: s.chosen,
-    text, title, method, facts, actor, seq: events.map((e) => e.seq), order: events[0].seq,
+    text, title, method, recap, ...(work?{work,example,summary:workSummaries[s.chosen]}:{}), facts, actor, seq: events.map((e) => e.seq), order: events[0].seq,
   });
 }
 function finish(s, why, end) {
@@ -502,6 +567,16 @@ export function change(s, p, db) {
     if(card.shown)return;
     card.shown=iso(n);
     log(s,"review_card_visible","system","",card.id);
+  } else if (a === "picture") {
+    // Log requests to display a picture. This does not constitute a task
+    // action and is not evidence of attention, learning, or reflection.
+    check(stage==="review" || stage==="judgment");
+    const card=stage==="review"?s.cards.find(x=>x.id===p.id):s.cards[s.index];
+    check(card && card.id===p.id && (stage==="review"?s.clock:card.jShown));
+    check(Number.isInteger(p.step) && p.step>=0 && p.step<card.recap.frames.length);
+    const f=card.recap.frames[p.step];
+    log(s,"picture_opened",who,card.activity_id,card.id);
+    Object.assign(s.logs.at(-1),{pictureStep:p.step+1, stepSeq:f.seq});
   } else if (a === "draft") {
     at("reflection");
     check(s.clock && typeof p.text === "string");
@@ -690,7 +765,7 @@ export function view(s) {
       : stage === "reflection"
         ? { draft: s.draft }
         : stage === "judgment"
-          ? { card: s.cards[s.index], index: s.index }
+          ? { card: s.cards[s.index], index: s.index, scores:s.scores, reasonCues }
           : {}),
     ...(stage === "task"
       ? {

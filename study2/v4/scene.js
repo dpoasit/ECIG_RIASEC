@@ -603,7 +603,7 @@ const [arkScene, arkHero] = (() => {
       grad("shaft",[[t.cloud,.33],[t.cloud,.13],[t.cloud,0]],"d")+
       grad("hull",["#4c797a","#274b56","#18394b","#0c2435"])+
       `</defs>${css}`+horizon(z,u,cover)+
-      (cover?poster(u):deck(z,u,mode==="training"))+
+      (mode==="panorama"?"":cover?poster(u):deck(z,u,mode==="training"))+
       `</svg>`;
   }
   return [artScene,artHero];
