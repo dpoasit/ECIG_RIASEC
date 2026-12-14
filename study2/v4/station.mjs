@@ -1,4 +1,4 @@
-// Windows handoff for S2-A-4.2-P5. --check is safe on a development machine.
+// Windows handoff for S2-A-4.2-P6. --check is safe on a development machine.
 // No authority, release, role secrets or participant files come from Git.
 import {execFileSync} from 'node:child_process';
 import {existsSync, lstatSync, realpathSync, readFileSync, readdirSync, mkdirSync,
@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 
 const root=dirname(fileURLToPath(import.meta.url));
-const program='126f9d3df3ca1060bbf6dcdff92ad2fbd5b901807b1be2fdecbfdc6a73d51d93';
+const program='15119cbc0ef502a489ca165c149ea260ee26c07e1639aa42cd373fb9d750ee1f';
 const questionnaire='08155eda0373e8fda173f6d24b64b7e25492adecd90749eda522be0dd904f620';
 const verify=(ok,message)=>{if(!ok) throw Error(message)};
 const env={...process.env,S2_SKIP_OPEN:'1'};
@@ -63,7 +63,7 @@ async function main(){
   verify(Number(process.versions.node.split('.')[0])>=24,'需要 Node.js 24 或更新版本。');
   verify(!process.env.S2_RELEASE && process.env.S2_TEST!=='1' && process.env.S2_PREVIEW!=='1',
     '请在普通终端执行，不要设置 S2_RELEASE、S2_TEST 或 S2_PREVIEW。');
-  verify(run('server.mjs',['--fingerprint'])===program,'程序指纹不符。请用 Git 克隆 study2-demo，保留仓库原换行和文件。');
+  verify(run('server.mjs',['--fingerprint'])===program,'程序指纹不符。请核对 P6 版本和文件，保留仓库原换行。');
   if(p.practice){
     // Temporary, single-user rehearsal. Never touch a release, pointer or desktop shortcut.
     verify(!await api(4327,'status'),'4327 已在使用。如需新演练，请先结束原演练服务。');
@@ -76,21 +76,21 @@ async function main(){
   }
   const {paperConfig,paperDocuments,paperItemsHash,digest}=await import('./engine.mjs');
   const docs=paperDocuments();
-  verify(paperItemsHash===questionnaire && docs.items.length===30 && !docs['01'] && !docs['08'],'问卷或纸质流程不符。');
-  console.log('Study 2 v4.2 P5 / '+program);
+  verify(paperConfig().config_version==='S2-A-4.2-P6' && paperItemsHash===questionnaire && docs.items.length===30 && !docs['01'] && !docs['08'],'问卷或纸质流程不符。');
+  console.log('Study 2 v4.2 P6 / '+program);
   if(!p.inspect){
     run('test-paper.mjs');
     const smoke=JSON.parse(run('test-engine.mjs',['--paper']));
     verify(smoke.source==='SYNTHETIC' && smoke.build===program && smoke.kiosk==='PASS' &&
       smoke.cohort==='PASS' && smoke.completeSessions===20 && smoke.counts.GAME===10 &&
-      smoke.counts.SCENARIO===10 && smoke.episodeCards===60,'合成保存检查失败。');
-    console.log('SYNTHETIC PASS · 20 场，10 + 10，60 条任务经历，导出和恢复通过。');
+      smoke.counts.SCENARIO===10 && smoke.episodeCards===60 && smoke.guidedRows===60,'合成保存检查失败。');
+    console.log('SYNTHETIC PASS · 20 场，10 + 10，60 条任务经历和 60 条兴趣对照，导出和恢复通过。');
   }
   if(p.check) return;
   verify(process.platform==='win32' && isAbsolute(process.env.LOCALAPPDATA||''),'安装仅支持 Windows 当前账户。');
   const base=join(process.env.LOCALAPPDATA,'HCII1103','Study2');
   const pointer=join(base,'release-v4.path'),storage=join(base,'Storage');
-  const dest=join(storage,'HCII1103-Study2-v4-P5');
+  const dest=join(storage,'HCII1103-Study2-v4-P6');
   let switched=false,live=await api(4325,'status');
   verify(!await api(4326,'status'),'请先关闭旧设置窗口和配置服务。');
   cleanFolder(base);cleanFolder(storage);
@@ -98,7 +98,7 @@ async function main(){
   verify(!old.length,'已发现其他版本的正式指针，不能在这里新建一批分配。');
   verify(outsideProject(storage),'请将仓库克隆到 Documents\\HCII1103\\ECIG_RIASEC 等独立子目录。');
   if(p.upgrade){
-    verify(existsSync(pointer)&&lstatSync(pointer).isFile(),'未找到旧版正式配置。若这是首次安装，请按 README 首次安装步骤执行。');
+    verify(existsSync(pointer)&&lstatSync(pointer).isFile(),'未找到旧版正式配置。请核对 Windows 账户和原目录。仅首次安装才可新建。');
     if(readFileSync(pointer,'utf8').trim().toLowerCase()!==dest.toLowerCase()){
       const {upgrade}=await import('./upgrade.mjs');
       await upgrade({pointer,dest,program,validate,api,trialsOnly:!!p['trials-only'],

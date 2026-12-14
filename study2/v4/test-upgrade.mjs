@@ -16,11 +16,21 @@ const run=(arg,folder)=>execFileSync(process.execPath,[server,arg],{encoding:'ut
   env:{...process.env,LOCALAPPDATA:tmp,...(folder?{S2_RELEASE:folder,S2_PORT:'4325'}:{})}}).trim();
 const program=run('--fingerprint');
 const validate=dir=>JSON.parse(run('--check-release',dir));
-const legacy='67e228d90275e98f49ff2f0d990abbf8922ad7ff9a78baa1fef2f46f12f6a86b';
-function fixture(type){
+const legacyBuilds={
+  P1:'67e228d90275e98f49ff2f0d990abbf8922ad7ff9a78baa1fef2f46f12f6a86b',
+  P2:'57ce3631652d6e89d7c291538eac465a42f91850bae3476e350873c61d5b8247',
+  P3:'a0e3e534a1d1363b2cfff4852f6362a1fa4e78d1ea5584043107d6add47e97cf',
+  P4:'caf40425f8ac7235d41cb071890b2ee0ec1ed346b671e5015a0dd00e63faa7b3',
+  P5:'126f9d3df3ca1060bbf6dcdff92ad2fbd5b901807b1be2fdecbfdc6a73d51d93'
+};
+assert.equal(paperConfig().config_version,'S2-A-4.2-P6');
+assert.deepEqual(cfg.workflow.slice(-4),['07_EXPERIENCE','07_COMPARE','07_TAKEAWAY','08_DEBRIEF']);
+function fixture(type,rev){
+  const legacy=legacyBuilds[rev];
   const base=mkdtempSync(join(tmp,'中文 站点-')),storage=join(base,'Storage');
-  const original=join(storage,'HCII1103-Study2-v4'),data=join(original,'data');
-  const pointer=join(base,'release-v4.path'),dest=original+'-P5';
+  const v4=join(storage,'HCII1103-Study2-v4');
+  const original=v4+(rev==='P1'?'':'-'+rev),data=join(original,'data');
+  const pointer=join(base,'release-v4.path'),dest=v4+'-P6';
   mkdirSync(data,{recursive:true});
   writeFileSync(pointer,original);
   const write=(name,obj)=>{
@@ -33,7 +43,9 @@ function fixture(type){
     questionnaireAndScoringMatchReported:true,paperConsentAndDebriefReported:true,
     onlyStationReported:true,questionnaireSha256:paperItemsHash});
   const config=structuredClone(paperConfig());
-  config.config_version='S2-A-4.2-P1';config.tasks[0].options[0].clue='SYNTHETIC';
+  config.config_version='S2-A-4.2-'+rev;
+  if(rev!=='P5'||type==='clue')config.tasks[0].options[0].clue='SYNTHETIC';
+  if(type==='wrongVersion')config.config_version='S2-A-4.2-P4';
   if(type==='protocol')config.timing_seconds.review+=30;
   const configSha256=write('config.json',config),docsSha256=write('docs.json',paperDocuments());
   const release=write('release.json',{study:'HCII1103',stage:'S2',source:'SITE_CONFIRMED',delivery:'PAPER',
@@ -53,9 +65,11 @@ function fixture(type){
   }
   db.close();
   if(type==='collision')mkdirSync(dest);
+  if(type==='pending')writeFileSync(pointer+'.P6.tmp','SYNTHETIC');
+  if(type==='backup')writeFileSync(pointer+'.'+rev+'.keep','SYNTHETIC');
   let live=type==='stopped'?null:{build,single:true,source:'SITE_CONFIRMED',active:type==='busy',available:true};
   if(type==='foreign')live.build='unknown';
-  const api=async port=>port===4325?live:null;
+  const api=async port=>port===4325?live:(type==='otherPort'?{}:null);
   function stop(){
     if(type!=='running')live=null;
     if(type==='race'){
@@ -67,23 +81,33 @@ function fixture(type){
   return {args:{pointer,dest,program,validate,api,stop,trialsOnly:['trials','active','halt'].includes(type)},
     original,dbFile,oldHash:digest(readFileSync(dbFile))};
 }
-for(const type of ['empty','stopped','trials','prior','active','halt','busy','foreign','protocol','tamper','collision','mismatch','race']){
-  const {args,original,dbFile,oldHash}=fixture(type);
+const scenarios=['empty','stopped','trials','prior','active','halt','busy','foreign',
+  'protocol','tamper','collision','mismatch','race','pending','backup','otherPort','clue','wrongVersion'];
+const cases=[...scenarios.map(t=>['P5',t]),...['P1','P2','P3','P4'].flatMap(v=>['empty','prior'].map(t=>[v,t]))];
+for(const [rev,type] of cases){
+  const {args,original,dbFile,oldHash}=fixture(type,rev);
+  const backup=args.pointer+'.'+rev+'.keep';
   if(['empty','stopped','trials'].includes(type)){
     await upgrade(args);
     assert.equal(readFileSync(args.pointer,'utf8'),args.dest);
-    assert.equal(readFileSync(args.pointer+'.P1.keep','utf8'),original);
+    assert.equal(readFileSync(backup,'utf8'),original);
+    assert.equal(JSON.parse(readFileSync(join(args.dest,'config.json'))).config_version,'S2-A-4.2-P6');
     const site=JSON.parse(readFileSync(join(args.dest,'site.json')));
     assert.equal(site.previousCounts.assigned,type==='trials'?1:0);
     assert.equal(site.reference,'SYNTHETIC-TEST-ONLY');
+    assert.equal(site.revision,'P6');
+    assert.equal(site.priorRecords,type==='trials'?'OPERATOR_CONFIRMED_TRIALS_ONLY':'EMPTY');
+    assert.equal(site.documentsIndependentlyReviewed,false);
     assert(!existsSync(join(args.dest,'data')));
     assert.equal(validate(args.dest).program,program);
   }else{
     await assert.rejects(upgrade(args));
     assert.equal(readFileSync(args.pointer,'utf8'),original);
-    assert(!existsSync(args.pointer+'.P1.keep'));
+    if(type==='backup')assert.equal(readFileSync(backup,'utf8'),'SYNTHETIC');
+    else assert(!existsSync(backup));
+    if(type==='pending')assert.equal(readFileSync(args.pointer+'.P6.tmp','utf8'),'SYNTHETIC');
     if(type!=='collision')assert(!existsSync(args.dest));
   }
   if(type!=='race')assert.equal(digest(readFileSync(dbFile)),oldHash);
 }
-console.log('PASS SYNTHETIC · 13 upgrade cases, original stores retained, no launcher or session');
+console.log('PASS SYNTHETIC · '+cases.length+' P1–P5 upgrade cases, original stores retained, no launcher or session');

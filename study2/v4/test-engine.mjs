@@ -31,11 +31,18 @@ assert.equal(rehearsalScores(Array(30).fill("1")), null);
 
 function checkProjection(state,scores) {
   assert(!('baseline' in state),'问卷原始回答不应随状态返回');
-  if (!state.paused && ['review','judgment'].includes(state.stage)) {
+  const guided=!state.paused && ['compare','takeaway'].includes(state.stage);
+  if(guided) {
+    assert.deepEqual(rehearsalScores(state.ratings),scores);
+    assert(state.cards.length && state.cards.every(c=>c.work && !('reason' in c) && !('value' in c)));
+    assert.equal(state.insights.length,state.index);
+    assert(!state.text && !state.reasonCues);
+  } else assert(!("ratings" in state) && !("insights" in state));
+  if (guided || (!state.paused && ['review','judgment'].includes(state.stage))) {
     assert.deepEqual(state.scores,scores);
     if (state.stage==='judgment') assert(state.card && !state.cards);
   } else {
-    assert(!('scores' in state),'仅回看和逐条判断可以看到问卷分数');
+    assert(!('scores' in state),'问卷分数只在回看、判断和后置对照区出现');
     if (state.stage==='reflection') assert(!state.card&&!state.cards&&!state.answers);
   }
 }
@@ -149,7 +156,31 @@ function edgeCases() {
         assert(card.jShown && card.judged);
       }
       assert.equal(s.stage,"experience");
+      assert.throws(()=>act("compareShown",{cardId:s.cards[1].id}));
+      act("experience",{values:Array(10).fill("跳过")});
+      assert.equal(s.stage,"compare");
+      const cardId=s.cards[1].id;
+      assert.deepEqual(view(s).cards.map(c=>c.id),[cardId]);
+      assert.equal(view(s).index,0);
+      assert.equal(view(s).cardCount,1);
+      checkProjection(view({...s,paused:true}),s.scores);
+      for(const action of ["form","compare"]) {
+        assert.throws(()=>act(action,{cardId:s.cards[0].id,values:{}}));
+        for(const values of [null,[],{link:1},{link:null},{aspect:{}},{notes:"no"},{next:"YES"},
+          JSON.parse('{"__proto__":"no"}')])assert.throws(()=>act(action,{cardId,values}));
+      }
+      assert.throws(()=>act("picture",{id:s.cards[0].id,step:0}));
+      act("form",{cardId,values:{link:"different"}});
+      assert.deepEqual(view(s).form,{link:"different",aspect:"",next:""});
+      assert.throws(()=>act("takeaway"));
+      assert.throws(()=>act("end"));
+      act("compare",{cardId,values:{}});
+      assert.equal(s.stage,"takeaway");
+      assert.equal(s.comparison[0].shownAt,undefined);
+      assert.equal(view(s).insights[0].link,"");
+      assert(!s.forms.compare);
       act("exit");
+      assert.equal(s.exitStage,"takeaway");
       assert.equal(s.text,sample);
     }
     {
@@ -160,6 +191,11 @@ function edgeCases() {
       assert.equal(s.stage,"experience");
       assert.equal(s.missing,"到时空白");
       assert(s.logs.some(e => e.event_type === "no_cards"));
+      act("experience",{values:Array(10).fill("跳过")});
+      assert.equal(s.stage,"debrief");
+      assert(!s.insights && !s.comparison && !s.takeaway);
+      assert(s.logs.some(e=>e.event_type==="comparison_unavailable"));
+      act("end");
     }
     for (let i=0; i<3; i++) {
       const {s,act}=start();
@@ -318,6 +354,29 @@ async function kiosk({session,api,keys}) {
     const text=readFileSync(join(ex.out,file.name),"utf8");
     for (const q of [second,before,excluded]) assert(!text.includes(q.state.id));
   }
+  const q=await session();
+  await q.prepare();await q.act("allocate");await q.practice();
+  const x=activity(0,0);
+  await q.act("ready");await q.act("visible",{id:x});await q.act("open",{id:x});
+  await q.act("confirm",{id:x});await q.act("plan",{value:"A"});
+  for(let step=0;step<3;step++){
+    if(step===2){await q.act("feedback");await q.act("adapt",{value:"X"});}
+    await q.act("step",{step,answer:answers[x][step][0]});
+  }
+  await q.act("display");await q.act("finish");
+  for(let i=1;i<3;i++){await q.act("ready");await q.act("finish");}
+  await q.act("ready");await q.act("write");await q.act("ready");await q.act("submit",{text:sample});
+  await q.act("cardShown");await q.act("judge",{value:"不愿回答"});
+  await q.act("experience",{values:Array(10).fill("跳过")});
+  const cardId=q.state.cards[0].id;
+  await q.act("form",{cardId,values:{aspect:"a"}});
+  await q.recover();
+  assert.equal(q.state.stage,"compare");
+  assert.equal(q.state.form.aspect,"a");
+  await q.act("exit");
+  const partial=await api("export",{},keys.keeper);
+  const line=readFileSync(join(partial.out,"受限","兴趣对照.csv"),"utf8").trim().split(/\r?\n/)[1];
+  assert(line.includes('"未提交","","","",""')&&!line.includes('"a"'));
   stats.kiosk="PASS";
 }
 
@@ -437,6 +496,41 @@ async function cohort({session,api,keys,build,dir}) {
       await p.act("judge",{value:"仍不确定",reason:"SYNTHETIC"});
     }
     await p.act("experience",{values:Array(10).fill("跳过")});
+    const expected=[];
+    for(let i=0;i<3;i++){
+      const cardId=reviewed[i].id, other=reviewed[(i+1)%3].id;
+      assert.equal(p.state.stage,"compare");
+      assert.equal(p.state.index,i);
+      assert(!p.state.presented && !p.state.form);
+      assert.deepEqual(p.state.ratings,baseline);
+      assert.deepEqual(p.state.insights,expected);
+      await p.act("compareShown",{cardId});
+      assert(p.state.presented);
+      if(i===0){
+        await p.act("compareShown",{cardId});
+        await p.act("picture",{id:cardId,step:2});
+        await p.act("form",{cardId,values:{aspect:"b"}});
+        await p.refresh();
+        if(j===0)await api("recover",{id:p.state.id},keys.host,true); // single-station only
+        assert.deepEqual(p.state.form,{aspect:"b",link:"",next:""});
+        await p.act("compare",{cardId:other,values:{}},true);
+        await p.act("judge",{value:"不愿回答"},true);
+        await p.act("experience",{values:Array(10).fill("1")},true);
+      }
+      const values=i===2?{link:"",aspect:"",next:""}:{
+        link:["different","same","depends","unclear","unrelated"][j%5],
+        aspect:["a","b","unsure","neither"][j%4],
+        next:["yes","maybe","no"][j%3]};
+      await p.act("compare",{cardId,values});
+      expected.push({cardId,...values});
+      if(j===0)await p.act("compare",{cardId,values:{}},true);
+    }
+    assert.equal(p.state.stage,"takeaway");
+    await p.act("takeawayShown");await p.refresh();
+    assert(p.state.presented);
+    assert.deepEqual(p.state.insights,expected);
+    await p.act("takeaway");
+    assert.equal(p.state.stage,"debrief");
     await p.act("end");
     assert.equal(p.state.stage,"ended");
     assert(!p.state.card && !p.state.arm);
@@ -458,7 +552,14 @@ async function cohort({session,api,keys,build,dir}) {
   const manifest=JSON.parse(readFileSync(join(exp.out,"manifest.json")));
   assert.equal(manifest.build,build);
   const design=manifest.reviewDesign;
-  assert.equal(design.version,"P5");
+  assert.equal(design.version,"P6");
+  const comparison=manifest.files.find(f=>f.name==="受限/兴趣对照.csv");
+  assert.equal(manifest.guidedComparison.source,comparison.name);
+  assert.equal(comparison.rows,60);
+  const guidedRows=readFileSync(join(exp.out,comparison.name),"utf8").trim().split(/\r?\n/).slice(1);
+  assert.equal(guidedRows.filter(row=>row.includes('"跳过","是","","",""')).length,20);
+  assert.equal(guidedRows.filter(row=>row.includes('"已提交","否"')).length,40);
+  assert(!existsSync(join(blind.out,comparison.name)));
   assert.equal(Object.keys(design.examples).length,12);
   assert.equal(Object.keys(design.timelineSummaries).length,12);
   assert.equal(design.judgmentOnly.reasonCues.length,3);
@@ -508,7 +609,17 @@ async function cohort({session,api,keys,build,dir}) {
         for(const k of ["credential","contact","quote","materials"]) assert(!(k in s));
       }
       const opens=s.logs.filter(e=>e.event_type==="picture_opened");
-      assert.equal(opens.length,6);
+      assert.equal(opens.length,7);
+      assert.equal(s.comparison.length,3);
+      assert(s.takeaway.shownAt && s.takeaway.submittedAt);
+      assert.equal(s.logs.filter(e=>e.event_type==="comparison_shown").length,3);
+      assert.equal(s.logs.filter(e=>e.event_type==="comparison_skipped").length,1);
+      assert.equal(s.logs.filter(e=>e.event_type==="compare").length,3);
+      assert.equal(s.insights.length,3);
+      assert.equal(s.index,3);
+      assert(s.cards.every(c=>c.reason==="SYNTHETIC"&&c.value==="仍不确定"));
+      assert.deepEqual(s.experience,Array(10).fill("跳过"));
+      for(const row of s.comparison)assert(row.enteredAt && row.shownAt && row.submittedAt);
       for(const e of opens){
         const src=s.logs[e.stepSeq-1];
         assert.equal(src.event_type,"step");
@@ -534,7 +645,7 @@ async function cohort({session,api,keys,build,dir}) {
     }
   } finally {db.close();}
   Object.assign(stats,{cohort:"PASS",build,counts,pathsPerArm:12,
-    completeSessions:20,episodeCards:60,full:exp.out,blind:blind.out});
+    completeSessions:20,episodeCards:60,guidedRows:60,full:exp.out,blind:blind.out});
 }
 function releaseRejection() {
   // Reject malformed or absent authorisations. No signed off fixture and no

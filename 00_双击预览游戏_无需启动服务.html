@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>潮汐方舟 v4.2 P5 · 离线预览</title>
+<title>潮汐方舟 v4.2 P6 · 离线预览</title>
 <style>* {
   box-sizing: border-box;
 }
@@ -441,6 +441,129 @@ article dialog.recap button:focus-visible{outline:3px solid #ffd790;outline-offs
  .rec-jumps{margin-top:10px}
  .rec-hint{margin-top:7px}
 }
+
+/* P6. A questionnaire response and an activity are shown side by side only
+   after the original measures have been submitted. */
+body:is(.compare,.takeaway) main{width:min(1136px,95%);padding-bottom:28px}
+body:is(.compare,.takeaway) header{padding:10px 0}
+body:is(.compare,.takeaway) #stage{margin:0 0 8px}
+body:is(.compare,.takeaway) #app{padding:clamp(20px,2.1vw,32px);line-height:1.55}
+body:is(.compare,.takeaway) #notice:not(.error){bottom:10px;margin:0 auto;background:#e7f5ef;color:#114a43;border:1px solid #a8d3c5}
+body:is(.compare,.takeaway) #foot{margin-top:10px}
+.cmp-title,.cmp-label,.cmp-nav,.cmp-nav>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cmp-title{margin-bottom:16px}
+.cmp-title h1{font-size:clamp(22px,2.3vw,28px);line-height:1.35;letter-spacing:.01em;margin:0}
+.cmp-title>strong{font-size:15px;color:#39736e;white-space:nowrap}
+.cmp-pair{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,59fr);gap:12px}
+.cmp-side{background:#eff6f5;border-radius:14px;padding:16px 22px;min-width:0}
+.cmp-side h2{font-size:20px;margin:6px 0 3px;line-height:1.45}
+.cmp-side p,.take-intro{margin:5px 0;line-height:1.55}
+.cmp-label{color:#205e56;font-size:14px;font-weight:700}
+.cmp-label span{color:#50686b;font-size:14px;font-weight:400}
+.cmp-vote strong{color:#125d56;margin-left:3px}
+.cmp-survey details,.take-scores{padding:0;border-radius:0;background:none;margin:8px 0 0}
+.cmp-survey summary,.take-scores summary{font-size:14px;font-weight:500;color:#12645d;margin:0;line-height:1.65}
+.cmp-survey summary span{text-decoration:underline;text-underline-offset:3px}
+.cmp-survey details p,.cmp-survey ul{font-size:14px;padding:0;color:#3c5659;margin:10px 0 0}
+.cmp-survey li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 0;border-top:1px solid #d0e0dd}
+.cmp-survey li b{white-space:nowrap}
+.cmp-survey .cmp-current{font-weight:700;color:#11534c}
+.cmp-task{background:#f8f3e9;display:grid;grid-template-columns:1fr 125px;gap:20px;align-content:start;align-items:center}
+.cmp-task .cmp-label{color:#855821}
+.cmp-task .rec-lens{display:block;margin:0;padding:0;border:none;overflow:hidden;background:#163d45;color:white;border-radius:9px}
+.cmp-task .rec-art{aspect-ratio:1.45;width:100%}
+.cmp-task .rec-art svg{height:auto;transform:translateY(-13%)}
+.cmp-task .rec-see{padding:5px 10px;font-size:14px}
+.cmp-bridge{display:flex;align-items:baseline;gap:18px;margin:14px 0 18px;padding:1px 4px}
+.cmp-bridge b{font-size:16px;flex:none;color:#145e59}
+.cmp-bridge span{color:#364e53}
+.cmp-pick{border-top:1px solid #dbe6e4;display:grid;grid-template-columns:minmax(270px,34%) 1fr;column-gap:20px;align-items:center;padding:16px 0}
+.cmp-pick h2{font-size:17px;font-weight:700;line-height:1.55;margin:0}
+.cmp-pick:has(.cmp-example){align-items:start}
+.cmp-pick .cmp-example{grid-row:2;grid-column:1;font-size:14px;line-height:1.55;color:#466268;margin:4px 0 0}
+.cmp-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;align-self:center;grid-column:2;grid-row:1 / span 2}
+.cmp-options button{display:inline-flex;align-items:center;gap:8px;line-height:1.45;margin:0;padding:9px 12px;border:1px solid #b5cbc8;font-weight:500;font-size:15px;color:#244849;border-radius:9px}
+.cmp-options button::before{content:'';width:12px;height:12px;flex:none;box-sizing:border-box;border:1.5px solid #7f9c99;border-radius:50%}
+.cmp-options button[aria-pressed="true"]{color:#fff;background:#11635c;border-color:#11635c}
+.cmp-options button[aria-pressed="true"]::before{border:3px solid #fff;background:#97e4c6}
+.cmp-nav{border-top:1px solid #dbe6e4;margin:1px 0 0;padding-top:16px}
+.cmp-nav>div{gap:10px}
+.cmp-nav small{flex:1 1 270px}
+.cmp-nav button{margin:0;line-height:1.4;min-height:43px;padding:8px 18px}
+.take-intro{font-weight:500;color:#1b5f5b;font-size:17px;margin:-4px 0 18px}
+.take-list{border-top:1px solid #d9e4e2}
+.takeRow{display:grid;grid-template-columns:1fr 1fr 1.15fr;border-bottom:1px solid #d9e4e2;align-items:stretch}
+.takeRow>div{display:flex;flex-direction:column;justify-content:center;padding:14px 17px;gap:2px}
+.takeRow .take-q{padding-left:2px}
+.takeRow strong{font-size:17px}
+.takeRow span{font-size:15px;color:#344e54}
+.takeRow .take-say{background:#eff7f4}
+.takeRow .take-say strong{color:#125b51}
+.take-ideas{display:flex;gap:22px;margin-top:14px;align-items:baseline;line-height:1.65}
+.take-ideas b{flex:none;color:#875a22}
+.take-ideas ul{margin:0;padding-left:18px}
+.take-scores{margin:13px 0}
+.take-scores summary{font-size:15px;text-decoration:underline;text-underline-offset:4px}
+.take-scores .rec-self{margin:8px 0}
+.take-scores .rec-self h2,.take-scores .rec-self p{display:none}
+.take-scores .scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 32px;margin:0 0 8px}
+.take-scores .scores div{display:flex;justify-content:space-between;align-items:center}
+.take-scores .scores dd{margin:0;font-weight:bold}
+.take-scores .scores dt span{font-size:14px;margin-left:12px}
+@media(min-width:961px) and (max-height:825px){
+ body:is(.compare,.takeaway) header{padding:6px 0}
+ body:is(.compare,.takeaway) #app{padding:17px 25px}
+ body:is(.compare,.takeaway) #stage{margin-bottom:5px}
+ .cmp-title{margin-bottom:11px}
+ .cmp-title h1{font-size:24px}
+ .cmp-side{padding:12px 18px}
+ .cmp-bridge{margin:11px 0 12px}
+ .cmp-pick{padding:12px 0}
+ .cmp-nav{padding-top:12px}
+ .takeRow>div{padding-block:10px}
+ .take-intro{margin-bottom:11px}
+}
+@media(max-width:1100px){
+ .cmp-pick{grid-template-columns:minmax(225px,32%) 1fr;gap:0 10px}
+ .cmp-options button{padding-inline:10px}
+ .cmp-options{gap:6px}
+ .cmp-task{grid-template-columns:1fr 110px;gap:13px}
+}
+@media(max-width:960px){
+ .cmp-pick{display:block}
+ .cmp-options{margin-top:9px}
+ .cmp-task{grid-template-columns:1fr 90px;gap:10px}
+ .cmp-side{padding:14px}
+ .cmp-label{flex-wrap:wrap;gap:2px 9px}
+ .cmp-task .rec-see{padding:6px;justify-content:center}
+ .cmp-task .rec-see svg{display:none}
+ .cmp-bridge{display:block}
+ .cmp-bridge b{display:block;margin-bottom:5px}
+ .cmp-nav small{flex-basis:100%}
+}
+@media(max-width:700px){
+ body:is(.compare,.takeaway) #app{padding:15px}
+ .cmp-title{flex-wrap:wrap;gap:4px}
+ .cmp-pair,.take-scores .scores{grid-template-columns:1fr}
+ .cmp-task .rec-art{aspect-ratio:1}
+ .cmp-task .rec-art svg{transform:none}
+ .cmp-title h1{font-size:21px}
+ .cmp-pick h2{font-size:16px}
+ .cmp-side h2{font-size:18px}
+ .cmp-options button{min-height:44px}
+ .cmp-nav>div{flex-wrap:wrap;gap:7px}
+ .cmp-nav button{font-size:15px;padding:9px 12px}
+ .takeRow{grid-template-columns:1fr 1fr;padding:10px 0}
+ .takeRow>div{padding:8px 9px}
+ .takeRow .take-say{grid-column:1/-1;border-radius:8px}
+ .take-ideas{display:block}
+ .take-ideas ul{margin-top:5px}
+}
+
+.take-prompt{margin:12px 0 0;padding:10px 14px;display:flex;gap:18px;align-items:baseline;border-left:3px solid #39867d;background:#f5f8f7;border-radius:0 8px 8px 0}
+.take-prompt b{flex:none;color:#145e59}
+@media(max-width:700px){.take-prompt{display:block}.take-prompt b{display:block;margin-bottom:5px}}
+@media(min-width:961px) and (max-height:750px){.take-prompt{margin-top:8px;padding-block:6px}.takeRow>div{padding-block:7px}.take-scores{margin-block:8px}.take-ideas{margin-top:8px}.takeaway .cmp-nav{padding-top:8px}}
 
 /* A single sea-green palette ties the research forms to the three decks. */
 :root{--deep:#0a202d;--on:#f8f1db;--glow:#75e4cd;--sun:#ffbf72;--glass:#183946;--edge:#335562}
@@ -976,7 +1099,7 @@ button.log-btn:hover{color:#fff1ca;border-color:#ffd697}
         <path d="M6 21h24l-5 7H11ZM17 7v11H8ZM20 10l8 8h-8Z" fill="#fffcf5"/>
         <circle cx="26" cy="9" r="2.5" fill="#f3bd75"/>
       </svg>潮港日志</b>
-      <small class="synthetic">离线预览 v4.2 P5 · 不计时，不保存</small>
+      <small class="synthetic">离线预览 v4.2 P6 · 不计时，不保存</small>
       <strong id="clock" role="timer"></strong>
     </header>
 <article id="app" tabindex="-1"></article>
@@ -2928,7 +3051,7 @@ function preview(arm,index=0,voyage=[]) {
   render();
 }
 function previewTools(){
-  return '<small>任务预览 v4.2 P5 · 不保存</small><div class="peek">'+
+  return '<small>任务预览 v4.2 P6 · 不保存</small><div class="peek">'+
     '<select id="previewCourse" aria-label="跳到任务" onchange="preview(s.arm,Number(this.value))">'+course.map((v,i)=>'<option value="'+i+'" '+(s.eventIndex===i?'selected':'')+'>0'+(i+1)+' · '+v+'</option>').join('')+'</select>'+
     btn('重看本段','preview(s.arm,s.eventIndex,s.voyage)')+
     btn(s.arm==='GAME'?'切到情境组':'切到游戏组',"preview(s.arm==='GAME'?'SCENARIO':'GAME',s.eventIndex,s.voyage)")+
@@ -3248,5 +3371,5 @@ app.innerHTML='<div class="opening"><div class="poster" aria-hidden="true">'+
   '<div class="peek">'+btn("预览游戏组","preview('GAME')","launch")+btn("预览情境组","preview('SCENARIO')","quick")+
   '</div></div><div class="routeLine">'+course.map((p,i)=>'<span><i>0'+(i+1)+'</i>'+p+'</span>').join('<em></em>')+'</div></div>'+
   '<div class="shortcuts"><div><b>仅供试玩</b><p>跳过问卷和随机分组。可随时切换组别或跳到其他任务。关闭即清空。</p></div>'+
-  '<small>SYNTHETIC　/　126f9d3df3ca</small></div>';
+  '<small>SYNTHETIC　/　15119cbc0ef5</small></div>';
 </script></body></html>

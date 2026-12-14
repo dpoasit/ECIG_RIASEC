@@ -38,8 +38,88 @@ const responses=n=>Array.from({length:30},(_,i)=>String(1+(n===3
 const typeLabels=['实际型','研究型','艺术型','社会型','企业型','常规型'];
 const reasonFor=(num,k)=>'SYNTHETIC 回看保留测试 '+num+'-'+k;
 const p4Elements='.journey,.journey-stop,.real-example,.reason-cues';
+const p6Elements='#saveCompare,#skipCompare,#takeaway,#endTakeaway,button[data-link],button[data-aspect],button[data-next]';
+async function noGuidance(page){
+ assert.equal(await page.locator(p6Elements).count(),0);
+ assert(await page.evaluate(()=>['ratings','insights'].every(k=>s[k]===undefined)));
+}
+async function compareAndSummarize(page,{num,variant,arm,reviewed,save}){
+ // Exercise a complete answer, a deliberate skip and a partial response in
+ // each arm. The second user in that arm leaves all three comparisons blank.
+ const expected=[];
+ const field=(name,value)=>page.locator('button[data-'+name+'="'+value+'"]');
+ const pressed=async(name,value)=>{
+   assert.equal(await field(name,value).getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('button[data-'+name+'][aria-pressed="true"]').count(),1);
+ };
+ const fit=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const checkState=async()=>{
+   const snapshot=await page.evaluate(()=>({
+     ids:s.cards.map(c=>c.id),scores:s.scores,ratings:s.ratings,
+     answers:s.insights.map(({cardId,link,aspect,next})=>({cardId,link,aspect,next})),
+     privateText:s.draft!==undefined||s.text!==undefined||s.cards.some(c=>'value' in c||'reason' in c)
+   }));
+   assert.deepEqual(snapshot.ids,reviewed.map(c=>c.id));
+   assert.deepEqual(snapshot.scores,expectedScores(num));
+   assert.deepEqual(snapshot.ratings,responses(num));
+   assert.deepEqual(snapshot.answers,expected);
+   assert(!snapshot.privateText);
+   assert.equal(await page.locator('#draft,#why').count(),0);
+   assert(!(await page.innerText('body')).includes('SYNTHETIC 回看保留测试'));
+   await fit();
+ };
+ for(const [i,card] of reviewed.entries()){
+   await page.waitForFunction(i=>s.stage==='compare'&&s.index===i&&s.presented,i);
+   await page.waitForSelector('#saveCompare');
+   await checkState();
+   assert.equal(await page.locator('#takeaway').count(),0);
+   assert.equal(await page.locator('button[data-link][aria-pressed="true"],button[data-aspect][aria-pressed="true"],button[data-next][aria-pressed="true"]').count(),0);
+   const answer={cardId:card.id,link:'',aspect:'',next:''};
+   if(!variant&&i!==1){
+     Object.assign(answer,i===0?{link:'same',aspect:'a',next:'yes'}:{link:'different'});
+     for(const name of ['aspect','link','next']){
+       if(!answer[name])continue;
+       await field(name,answer[name]).click();
+       await pressed(name,answer[name]);
+     }
+     if(i===0){
+       // Wait for an acknowledged, durable server draft before refreshing.
+       await page.waitForFunction(()=>s.form?.link==='same'&&s.form?.aspect==='a'&&s.form?.next==='yes');
+       await page.reload();
+       await page.waitForSelector('#saveCompare');
+       assert.equal(await page.evaluate(()=>s.index),0);
+       for(const name of ['aspect','link','next'])await pressed(name,answer[name]);
+       await save(arm+'-compare');
+       await page.setViewportSize({width:1198,height:690});
+       await fit();await save(arm+'-compare-small');
+       await page.setViewportSize({width:1366,height:768});
+     }
+     await page.click('#saveCompare');
+   }else await page.click('#skipCompare');
+   expected.push(answer);
+ }
+ await page.waitForFunction(()=>s.stage==='takeaway'&&s.presented);
+ await page.waitForSelector('#takeaway');await checkState();
+ const rows=page.locator('#takeaway .takeRow');
+ assert.equal(await rows.count(),reviewed.length);
+ const text=await rows.allInnerTexts();
+ assert(text.every(t=>t.trim()));
+ if(!variant){
+   await save(arm+'-takeaway');
+   await page.setViewportSize({width:1198,height:690});await fit();
+   await save(arm+'-takeaway-small');
+   await page.setViewportSize({width:1366,height:768});
+ }
+ await page.reload();
+ await page.waitForSelector('#takeaway');await checkState();
+ assert.deepEqual(await rows.allInnerTexts(),text);
+ await page.click('#endTakeaway');
+ await page.waitForFunction(()=>s.stage==='debrief');await noGuidance(page);
+ return expected;
+}
 let sharedCues;
 async function checkJourney(page){
+ await noGuidance(page);
  const stops=page.locator('.journey button.journey-stop');
  assert.equal(await stops.count(),3);
  assert.equal(await page.locator('.reason-cues').count(),0);
@@ -78,6 +158,7 @@ async function checkJourney(page){
  return cards;
 }
 async function checkCues(page){
+ await noGuidance(page);
  assert.equal(await page.locator('.journey,.journey-stop').count(),0);
  assert.equal(await page.locator('.reason-cues').count(),1);
  const cues=(await page.locator('.reason-cues li').allTextContents()).map(t=>t.trim());
@@ -151,6 +232,7 @@ async function readEpisode(el,g){
  return text.replace(/\s/g,'');
 }
 async function privateScreen(page,stage){
+ await noGuidance(page);
  assert.equal(await page.locator(p4Elements).count(),0);
  assert.equal(await page.locator('.record,.scores,.rec-self,.work-meaning,.fact').count(),0);
  assert.equal(await page.locator('button.rec-lens,dialog.recap,.rec-frame,.rec-jump,.rec-social-shot').count(),0);
@@ -193,6 +275,12 @@ async function verifyPaperDatabase(dir,build){
      assert.deepEqual(r.cards.map(c=>c.reason),[0,1,2].map(k=>reasonFor(receipt.num,k)));
      assert(r.locked && r.textId && !r.missing && r.experienceTime && r.endTime);
      assert.deepEqual(r.experience.slice(0,6),Array(6).fill('4'));
+     assert.deepEqual(r.insights.map(({cardId,link,aspect,next})=>({cardId,link,aspect,next})),receipt.insights);
+     assert.deepEqual(r.comparison.map(x=>x.cardId),r.cards.map(c=>c.id));
+     for(const entry of [...r.comparison,r.takeaway]){
+       assert(Date.parse(entry.shownAt)>=Date.parse(r.experienceTime));
+       assert(Date.parse(entry.submittedAt)>=Date.parse(entry.shownAt));
+     }
      assert.equal(db.prepare('SELECT count(*) AS n FROM audit WHERE id=?').get(r.id).n,r.logs.length);
    }
  }finally{db.close()}
@@ -240,7 +328,7 @@ try{
  for(let j=0;j<30;j++){if(j===15)await click('下一页');await choose('v'+j,Number(ratings[j])-1)}
  await click('提交问卷');await click('进入下一环节');await click('开始练习');
  await page.waitForSelector('#bench');
- const g=await page.locator('#bot').isVisible(),arm=g?'GAME':'SCENARIO',variant=arms[arm]++;
+ const g=await page.locator('#bot').isVisible(),arm=g?'GAME':'SCENARIO',variant=num<4?arms[arm]++:0;
  if(!paper)console.log(num,arm,variant);
  if(g){await page.click('#bench');await page.waitForSelector('#bench.near')}
  await page.click('#bench');await click('返回场景');await click('确认活动');
@@ -260,6 +348,43 @@ try{
  }else await page.click('#'+id);
  await page.waitForSelector('.detail');
  };
+ if(num>=4){
+   // A fifth and sixth SYNTHETIC session, after the four complete receipts
+   // have been checked. Zero cards and a confirmed but unfinished choice
+   // must both reach debrief without generating a fictitious comparison.
+   const partial=num===5;
+   for(let i=0;i<3;i++){
+     await page.waitForFunction(i=>s.stage==='task'&&s.eventIndex===i&&s.deadline,i);
+     if(partial&&i===0){
+       await visit(ids[0][1]);await click('确认活动');
+       await page.waitForSelector('.dispatch');
+     }
+     page.once('dialog',d=>d.accept());
+     await click('提前结束本段');
+   }
+   await page.waitForFunction(()=>s.stage==='review'&&s.deadline);
+   assert.equal(await page.evaluate(()=>s.cards.length),partial?1:0);
+   assert(await page.evaluate(()=>s.cards.every(c=>!c.work)));
+   await click('结束回看');
+   await page.waitForFunction(()=>s.stage==='reflection'&&s.deadline);
+   await privateScreen(page,'reflection');
+   page.once('dialog',d=>d.accept());
+   await click('跳过本题');
+   if(partial){
+     await page.waitForFunction(()=>s.stage==='judgment'&&s.card.jShown);
+     await noGuidance(page);await choose('choice',2);await click('保存并继续');
+   }
+   await page.waitForFunction(()=>s.stage==='experience');
+   await privateScreen(page,'experience');
+   await click('提交体验问卷');
+   await page.waitForFunction(()=>s.stage==='debrief');
+   await noGuidance(page);
+   await click('结束本场');
+   await page.getByText('本次演练已结束').waitFor();
+   await privateScreen(page,'ended');
+   assert.equal(await page.evaluate(()=>sessionStorage.v4),undefined);
+   return;
+ }
  for(let i=0;i<3;i++){
  const route=(num+i)%4,id=ids[i][route];
  await page.waitForSelector('#'+id);await page.waitForFunction(()=>s.deadline);
@@ -390,6 +515,7 @@ try{
  await privateScreen(page,'experience');
  for(let j=0;j<6;j++)await choose('e'+j,3);
  await click('提交体验问卷');
+ const insights=await compareAndSummarize(page,{num,variant,arm,reviewed,save});
  if(paper){
    const receipt=page.locator('#paperStudyId');
    await receipt.waitFor();
@@ -397,7 +523,7 @@ try{
    assert(/^S[0-9a-f-]{36}$/i.test(id));
    assert.match(await page.innerText('body'),/纸质/);
    assert.doesNotMatch(await page.innerText('body'),/\[填写\]|\[待核\]|\[渠道\]|演练暂未设置/);
-   paperReceipts.set(id,{sample,arm,num,examples:reviewed.map(c=>c.example)});
+   paperReceipts.set(id,{sample,arm,num,examples:reviewed.map(c=>c.example),insights});
  }
  await click('结束本场');await page.getByText('本次演练已结束').waitFor();
  assert.equal(await page.locator('textarea').count(),0);
@@ -407,6 +533,7 @@ try{
  if(paper){
    await click('返回首页');await page.getByRole('button',{name:'开始演练',exact:true}).waitFor();
    assert.equal(await page.locator(p4Elements).count(),0);
+   assert.equal(await page.locator(p6Elements).count(),0);
    assert.equal(await page.locator('.record,.scores,.rec-self,#paperStudyId,textarea,button.rec-lens,dialog.recap,.rec-frame,.rec-jump,.rec-social-shot').count(),0);
    assert.equal(await page.evaluate(()=>sessionStorage.v4),undefined);
  }
@@ -420,6 +547,11 @@ try{
  assert.deepEqual(arms,{GAME:2,SCENARIO:2});assert.deepEqual(errors,[]);
  if(paper){
    await verifyPaperDatabase(dir,build);
-   console.log('SYNTHETIC PAPER UI PASS · SQLite 4 sessions, 2+2, 120 answers, 12 cards, 4 locked texts, 4 evaluations');
+   console.log('SYNTHETIC PAPER UI PASS · SQLite 4 complete sessions, 2+2, 120 answers, 12 cards, 4 locked texts, 4 evaluations, 12 comparisons, 4 summaries');
  }else console.log('SYNTHETIC UI PASS',arms);
+ const edges=await Promise.allSettled([4,5].map(walkthrough));
+ for(const r of edges)if(r.status==='rejected')console.error(paper?brief(r.reason):r.reason);
+ assert(edges.every(r=>r.status==='fulfilled'));
+ assert.deepEqual(errors,[]);
+ console.log('SYNTHETIC UI PASS · 2 additional sessions, no activity and interrupted activity, both bypassed guidance');
 }finally{await browser?.close();child.kill()}

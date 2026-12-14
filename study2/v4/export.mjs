@@ -15,7 +15,9 @@ for (const folder of readdirSync(headers, {withFileTypes:true}).filter(d=>d.isDi
     schema.push([name, file.slice(0,-4), line]);
   }
 }
-check(schema.length === 16 && new Set(schema.map(([,key]) => key)).size === 16);
+check(schema.length === 17 && new Set(schema.map(([,key]) => key)).size === 17 &&
+  schema.filter(([name])=>!name.startsWith("受限/")).length===16 &&
+  schema.some(([name])=>name==="受限/兴趣对照.csv"));
 schema.sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
 export const schemaHash = createHash("sha256").update(JSON.stringify(schema)).digest("hex");
 // Convert the UI's descriptive labels to the codes in 表结构.py and 研究工具.py.
@@ -310,7 +312,7 @@ export function exportAll(dir, list, p, blind, build) {
         c.seq[0],
         c.seq.at(-1),
         c.actor,
-        "card-4.2-P5",
+        "card-4.2-P6",
         c.seq.join("|"),
         c.jShown,
         c.judged,
@@ -324,6 +326,19 @@ export function exportAll(dir, list, p, blind, build) {
         v === "跳过" && i !== 6 ? "NA" : v,
       ));
     }
+    // Stage 06 judgments and the independent scoring packet stay untouched.
+    // Only committed participant choices enter this restricted post-07 table.
+    s.comparison?.forEach((row,i)=>{
+      const c=s.cards.find(card=>card.id===row.cardId);
+      const ans=s.insights[i];
+      check(c?.work && !!row.submittedAt===!!ans && (!ans || ans.cardId===row.cardId));
+      const skipped=ans && !ans.link && !ans.aspect && !ans.next;
+      add("兴趣对照",id,s.build,s.config,"compare",row.cardId,i+1,c.activity_id,c.actor,
+        row.enteredAt,row.shownAt,row.submittedAt,
+        !row.enteredAt?"未进入":!ans?"未提交":skipped?"跳过":"已提交",
+        !ans?"":skipped?"是":"否",ans?.link,ans?.aspect,ans?.next,
+        s.takeaway?.enteredAt,s.takeaway?.shownAt,s.takeaway?.submittedAt);
+    });
     if (Date.parse(s.allocated) <= cutoff) {
       let a = (stats[arm] ??= { 分配: 0, 启动: 0, 完成: 0, 缺失: 0, 待写作: 0, 已交: 0, 锁分: null });
       a.分配++;
@@ -373,7 +388,7 @@ export function exportAll(dir, list, p, blind, build) {
     programSha256: release?.program,
     schemaSha256: schemaHash,
     screening,
-    reviewDesign:{version:"P5",
+    reviewDesign:{version:"P6",
       timeline:"04 同时列出三个地点，初次展开第一条已确认的经历。可切换、前后翻看或直接结束。操作步骤随图片查看。看到地点不代表展开记录，展开不代表阅读。",
       examples:everydayWork, timelineSummaries:workSummaries,
       exampleRule:"04、06 的现实例子为统一的类比材料。只在该活动三步均已确认时显示，不是参与者经历、职业推荐或类型分数。",
@@ -381,6 +396,14 @@ export function exportAll(dir, list, p, blind, build) {
       pictures:"工作台缩略图取自对应场景。仅按已确认步骤及保存的操作码还原静态示意，未保存屏幕、未还原尝试或全部路径。review_picture_N / judgment_picture_N 表示在 04 / 06 请求查看第 N 步。受限日志 stepSeq 指向原步骤。不得解释为已看懂或产生反思。",
       scoresVisible:["review","judgment"],order:"RIASEC",
       interpretation:"两组共同的工作内容与本人问卷自评。判断时再次展示自评，仅代表信息可用，不能推定学生已阅读、采纳或自发联想到问卷。"},
+    guidedComparison:{
+      version:"P6",stages:["compare","takeaway"],source:"受限/兴趣对照.csv",
+      scope:"07 体验评价提交后才提供。每段已确认三步的经历占一行，按发生顺序排列。没有完整经历时跳过两页，日志记 comparison_unavailable。",
+      timing:"可用时间表示服务端开放。展示信号来自页面绘制回报，不能推定阅读或理解。总结时点按场次重复，统计时按会话码去重。",
+      codes:{link:["same","different","depends","unclear","unrelated"],aspect:["a","b","neither","unsure"],next:["yes","maybe","no"]},
+      key:"按本版 forms.js 的 compareGuide 和活动编号核对问卷参考与 a、b 文案。个人问卷选项按原 1–5 档显示，量表反应表沿用 0–4 编码。",
+      missing:"三项均为空且已提交统一标为跳过，包括不选直接继续，不能推断拒答意图。单项空白未选择。尚未提交的草稿不作回答。与问卷的关系为本人在提示后作出的判断，不是行为量表或人格得分。不得并入 05 评分或 06 判断。",
+    },
     measurementNote: "任务秒是各事件有效时长之和，逐次开始至结束，扣除暂停。仅为已确认的活动生成事实卡。完成不代表结果已呈现，见受限日志 rounds.displayed。",
     rules,
     stats,

@@ -27,7 +27,7 @@ export function paperDocuments() {
 }
 export function paperConfig() {
   return {
-    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P5",
+    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P6",
     candidate_only:false, formal_mode_enabled:true, tasks:demo.tasks,
     timing_seconds:demo.timing_demo_only_seconds,
     allocation:{method:"randomized_permuted_blocks",block_size:4,ratio:{GAME:1,SCENARIO:1}},
@@ -253,7 +253,7 @@ export function log(
   const t = Math.max(Date.now() - s.start, s.logs.at(-1)?.t_ms || 0);
   const inTask = s.stage === "task";
   const selected = !!id && inTask && id === s.chosen;
-  const card = ["judge","review_card_visible","judgment_shown","picture_opened"].includes(type)
+  const card = ["judge","review_card_visible","judgment_shown","picture_opened","comparison_offered","comparison_shown","comparison_saved","comparison_skipped","comparison_draft"].includes(type)
     ? s.cards.find((x) => x.id === detail) : undefined;
   s.logs.push({
     seq: s.logs.length + 1,
@@ -430,6 +430,39 @@ export function tick(s) {
     s.rev++;
   }
 }
+// These prompts come strictly after the independent writing, judgment and
+// experience measures. Never merge a response with its historical card.
+const completeCards = s => s.cards.filter(card => !!card.work);
+const insightOptions = {
+  link: ["","same","different","depends","unclear","unrelated"],
+  aspect: ["","a","b","neither","unsure"],
+  next: ["","yes","maybe","no"],
+};
+function comparisonValues(values) {
+  check(values && Object.getPrototypeOf(values) === Object.prototype);
+  const result = {link:"",aspect:"",next:""};
+  for (const [k,v] of Object.entries(values)) {
+    check(Object.hasOwn(insightOptions,k) && insightOptions[k].includes(v));
+    result[k]=v;
+  }
+  return result;
+}
+function comparisonCard(s, cardId) {
+  const card=completeCards(s)[s.insights.length];
+  check(card && card.id===cardId && card.id===s.comparison[s.insights.length].cardId);
+  return card;
+}
+function offerComparison(s,n) {
+  const i=s.insights.length;
+  if (i===s.comparison.length) {
+    s.takeaway={enteredAt:iso(n)};
+    enter(s,"takeaway");
+    return;
+  }
+  s.comparison[i].enteredAt=iso(n);
+  const card=completeCards(s)[i];
+  log(s,"comparison_offered","system",card.activity_id,card.id);
+}
 export function change(s, p, db) {
   const a = p.action,
     n = Date.now(),
@@ -570,8 +603,9 @@ export function change(s, p, db) {
   } else if (a === "picture") {
     // Log requests to display a picture. This does not constitute a task
     // action and is not evidence of attention, learning, or reflection.
-    check(stage==="review" || stage==="judgment");
-    const card=stage==="review"?s.cards.find(x=>x.id===p.id):s.cards[s.index];
+    check(["review","judgment","compare"].includes(stage));
+    const card=stage==="review"?s.cards.find(x=>x.id===p.id):
+      stage==="compare"?comparisonCard(s,p.id):s.cards[s.index];
     check(card && card.id===p.id && (stage==="review"?s.clock:card.jShown));
     check(Number.isInteger(p.step) && p.step>=0 && p.step<card.recap.frames.length);
     const f=card.recap.frames[p.step];
@@ -582,6 +616,10 @@ export function change(s, p, db) {
     check(s.clock && typeof p.text === "string");
     s.draft = p.text;
     record();
+  } else if (a === "form" && stage === "compare") {
+    const card=comparisonCard(s,p.cardId);
+    s.forms.compare=comparisonValues(p.values);
+    log(s,"comparison_draft",who,card.activity_id,card.id);
   } else if (a === "form") {
     check(["experience", "baseline", "judgment", "consent"].includes(stage));
     if (stage === "consent") return;
@@ -643,7 +681,41 @@ export function change(s, p, db) {
     s.experience = p.values;
     s.experienceTime = iso(n);
     record();
-    enter(s, "debrief");
+    const cards=completeCards(s);
+    if (!cards.length) {
+      log(s,"comparison_unavailable");
+      enter(s,"debrief");
+    } else {
+      s.insights=[];
+      s.comparison=cards.map(c=>({cardId:c.id}));
+      enter(s,"compare");
+      offerComparison(s,n);
+    }
+  } else if (a === "compareShown") {
+    at("compare");
+    const card=comparisonCard(s,p.cardId), row=s.comparison[s.insights.length];
+    if(row.shownAt)return;
+    row.shownAt=iso(n);
+    log(s,"comparison_shown","system",card.activity_id,card.id);
+  } else if (a === "compare" && stage === "compare") {
+    // Task-stage "compare" remains a separate action below. A card may
+    // be passed over without a response. Never treat a saved draft as final.
+    const card=comparisonCard(s,p.cardId), values=comparisonValues(p.values);
+    s.comparison[s.insights.length].submittedAt=iso(n);
+    s.insights.push({cardId:card.id,...values});
+    delete s.forms.compare;
+    log(s,Object.values(values).some(Boolean)?"comparison_saved":"comparison_skipped",who,card.activity_id,card.id);
+    offerComparison(s,n);
+  } else if (a === "takeawayShown") {
+    at("takeaway");
+    if(s.takeaway.shownAt)return;
+    s.takeaway.shownAt=iso(n);
+    log(s,"takeaway_shown");
+  } else if (a === "takeaway") {
+    at("takeaway");
+    s.takeaway.submittedAt=iso(n);
+    record();
+    enter(s,"debrief");
   } else if (a === "end") {
     at("debrief");
     s.done = true;
@@ -663,7 +735,7 @@ export function change(s, p, db) {
       log(s,"inspect_material",who,p.id,labs[p.id].plans[p.plan].title);
       s.logs.at(-1).answer=p.plan;
     } else if(a==="compare"){
-      check(!o&&taskIds(s,"open").length>0);
+      check(!o && p.cardId===undefined && p.values===undefined && taskIds(s,"open").length>0);
       log(s,"compare",who,"",taskIds(s,"open").join(","));
     } else if(a==="archive"){
       check(!o&&s.rounds.some(t=>t.activity_id===p.id&&t.displayed));
@@ -760,6 +832,13 @@ export function view(s) {
     materials: !paperMode && ["consent", "debrief"].includes(stage)
       ? (release ? release.materials : s.materials) : undefined,
     cardCount: s.cards.length,
+    ...(["compare","takeaway"].includes(stage) ? {
+      // Retain the browser's original 1–5 codes. Only scoring uses 0–4.
+      ratings:s.baseline, scores:s.scores, insights:s.insights,
+      index:s.insights.length, cardCount:s.comparison.length,
+      presented:!!(stage==="compare"?s.comparison[s.insights.length]:s.takeaway).shownAt,
+      cards:completeCards(s).map(({value,reason,judged,jShown,...card})=>card),
+    } : {}),
     ...(stage === "review"
       ? { cards: s.cards, scores: s.scores }
       : stage === "reflection"

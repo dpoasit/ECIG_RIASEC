@@ -10,6 +10,8 @@ const stages = {
   reflection: "05　独立写作",
   judgment: "06　经历判断",
   experience: "07　体验问卷",
+  compare: "07　兴趣对照",
+  takeaway: "07　我的总结",
   debrief: "08　结束说明",
   ended: "已结束",
 };
@@ -148,7 +150,7 @@ function recapLens(card,index){
 function openRecap(index){
   if(s.paused || document.querySelector("dialog[open]"))return;
   const review=s.stage==="review";
-  const card=review?s.cards[index]:s.stage==="judgment"&&index===s.index?s.card:null;
+  const card=review?s.cards[index]:index!==s.index?null:s.stage==="compare"?s.cards[index]:s.stage==="judgment"?s.card:null;
   if(!card?.recap?.frames?.length || (review && $("trip-"+index)?.hidden))return;
   const {frames,plan,change}=card.recap;
   const lab=c.labs[card.activity_id];
@@ -203,7 +205,7 @@ function openRecap(index){
     };
     dialog.showModal();syncClock();
   }else{
-    if(!card.jShown)act("cardShown",{},true);
+    if(s.stage==="judgment"&&!card.jShown)act("cardShown",{},true);
     dialog.showModal();
   }
   select(0);
@@ -319,7 +321,147 @@ function judgmentPage(a,title){
     btn("保存并继续",`data.choice?act('judge',{value:data.choice,reason:$('why').value}):warn('请选一项。')`,"primary")+
     '</nav></section></div>';
 }
+
+// P6. Only surfaced after the original experience questionnaire is locked.
+// Each reference is a fixed one-based questionnaire item, chosen for its
+// activity content, never selected by a participant's rating or an outcome.
+// The item belongs to the questionnaire dimension. The task earns no score.
+// [reference, shared activity, concrete difference, part A, part B]
+const compareGuide = Object.freeze({
+  K17:[7, "动手修好设备", "修家电可能要拆开机器。这次只需找出哪边电量不够，再换电池。", "找出哪边电量不够", "换好电池再试灯"],
+  K42:[26, "分析记录，寻找线索", "预报天气要推测接下来会发生什么。这次要查清已经发生的故障。", "把两份记录的时间对齐", "查出哪条线路有问题"],
+  K08:[21, "把想法画出来", "舞台布景要营造气氛。这次画线和做标记，是为了让别人看懂怎么接线。", "设计线路怎么走", "用标记把路线画清楚"],
+  K31:[30, "整理资料，方便别人接手", "分邮件要把东西送对地方。这次整理检查单，是为了让同事知道先查哪一项。", "给单据分类", "安排检查顺序"],
+  K25:[28, "把方法教给别人", "给一班学生上课，和单独带一位新人核对箱号，面对的人数和要教的内容都不同。", "示范怎样核对箱号", "帮阿禾发现容易分错的地方"],
+  K53:[17, "和别人商量合作条件", "谈合同要商定双方的条件。这次要商量谁能腾出人手或推车。", "安排借人或借车的时间", "商量双方都能接受的办法"],
+  K14:[24, "逐项核对物资", "盘点要查清还有多少物资。这次要核对检查结果，把箱子分给两组人。", "核对每箱的检查结果", "按组分配箱子"],
+  K66:[13, "把零件装到合适的位置", "组装电子零件重在把零件接好。这次还要试送箱子，想办法让箱子不再跑偏。", "动手装配零件", "边试送边调整"],
+  K37:[8, "对照信息，判断原因或现状", "研究水污染可能要长期调查。这次要从互相矛盾的消息里判断哪条路能走。", "理清消息的时间或来源", "判断哪条路能走"],
+  K72:[21, "用画面传达信息", "舞台布景用画面讲故事。这次画图，是为了让接班的人一眼看懂路线。", "设计路线图的布局", "设计醒目的指路标记"],
+  K49:[28, "帮助别人学会一件事", "给一班学生上课，和陪一个人认路，交流的方式和场合不同。", "带阿禾找出能走的路", "帮她认清回去的方向"],
+  K20:[5, "协调人手和工作安排", "管理部门涉及许多长期安排。这次要排好四班车，还要想办法腾出车来应急。", "弄清各方的需要", "协调发车的先后顺序"],
+});
+const compareLinks={same:"感觉相近",different:"感觉不同",depends:"要看情况",unrelated:"没什么关系",unclear:"还说不准"};
+const compareNext={yes:"愿意试试",maybe:"还没想好",no:"暂时不想"};
+function compareInfo(card){
+  const guide=compareGuide[card.activity_id];
+  if(!guide || !card.work || !validProfile())return null;
+  const [num,common,contrast,a,b]=guide, i=num-1,dim=i%6;
+  const raw=Number(s.ratings?.[i]);
+  if(!Number.isInteger(raw)||raw<1||raw>5||!c.docs.items[i]||!c.docs.choices[raw-1])return null;
+  return {num,common,contrast,a,b,dim,score:s.scores[dim],category:interests[dim][0],
+    item:c.docs.items[i],rating:c.docs.choices[raw-1]};
+}
+function compareValues(){
+  return Object.fromEntries(["link","aspect","next"].map(k=>[k,data[k]||""]));
+}
+function pickCompare(el,field,value){
+  if(s.stage!=="compare" || s.paused || navigating)return;
+  data[field]=data[field]===value?"":value;
+  const controls=el.parentElement.querySelectorAll("button");
+  for(const b of controls)b.setAttribute("aria-pressed",String(data[field]===b.dataset[field]));
+  act("form",{cardId:s.cards[s.index].id,values:compareValues()},true);
+}
+function saveComparison(skip){
+  if(s.stage!=="compare"||s.paused||navigating)return;
+  if(skip && Object.values(compareValues()).some(Boolean) && !confirm("跳过这段会清除刚选的回答，继续吗？"))return;
+  act("compare",{cardId:s.cards[s.index].id,values:skip?{link:"",aspect:"",next:""}:compareValues()});
+}
+function compareSet(field,label,opts,example=''){
+  const group="cmp-"+field;
+  const items=Object.entries(opts).map(([code,txt])=>
+    `<button type="button" data-${field}="${code}" aria-pressed="${data[field]===code}" onclick="pickCompare(this,'${field}','${code}')">${esc(txt)}</button>`).join("");
+  return `<div class="cmp-pick"><h2 id="${group}">${esc(label)}</h2>${example?'<p class="cmp-example">'+esc(example)+'</p>':''}<div class="cmp-options" role="group" aria-labelledby="${group}">${items}</div></div>`;
+}
+function comparePage(){
+  const card=s.cards[s.index],g=compareInfo(card),n=s.index+1,total=s.cards.length;
+  if(!g)return '<h1>这段记录暂时无法对照</h1><p>请告诉实验员。你可以跳过这段。</p><button id="skipCompare" onclick="saveComparison(true)">跳过这段</button>';
+  const refClass=interests[g.dim][1];
+  const others=c.docs.items.map((item,i)=>i%6===g.dim?
+    `<li${i===g.num-1?' class="cmp-current"':''}><span>${esc(item)}</span><b>${esc(c.docs.choices[Number(s.ratings[i])-1])}</b></li>`:"").join("");
+  const choices=compareSet("aspect","这段任务里，哪一部分更吸引你？",{a:g.a,b:g.b,neither:"两项都没吸引我",unsure:"说不准"})+
+    compareSet("link","和问卷里这件事相比，你的感受怎样？",compareLinks)+
+    compareSet("next","平时有机会，你愿意试试这样的事吗？",compareNext,card.example);
+  return `<div class="cmp-title"><h1>这两件事给你的感受一样吗？</h1><strong>第 ${n} 段，共 ${total} 段</strong></div>
+    <div class="cmp-pair">
+      <div class="cmp-side cmp-survey">
+        <div class="cmp-label">问卷里的活动<span>第 ${g.num} 题</span></div>
+        <h2>${esc(g.item)}</h2>
+        <div class="cmp-vote">当时你选了 <strong>${esc(g.rating)}</strong></div>
+        <details><summary>${esc(g.category)}活动　${g.score} / 20　<span>查看这类题</span></summary>
+        <p>这类题涉及${esc(refClass)}。分数只来自问卷中的 5 道题。这次任务只是一个对照例子。</p><ul>${others}</ul></details>
+      </div>
+      <div class="cmp-side cmp-task">
+        <div><div class="cmp-label">这次的经历<span>${esc(card.method)}</span></div>
+          <h2>${esc(card.title)}</h2><p>${esc(card.work)}</p>
+        </div>${recapLens(card,s.index)}
+      </div>
+    </div>
+    <div class="cmp-bridge"><b>都可能要${esc(g.common)}</b><span>${esc(g.contrast)}</span></div>
+    <div class="cmp-fields">${choices}</div>
+    <nav class="cmp-nav"><small>每题都可不答，再点一次可取消。这里只比较感受，不给任务打分。</small>
+      <div><button id="skipCompare" type="button" onclick="saveComparison(true)">跳过这段</button>
+      <button id="saveCompare" class="primary" type="button" onclick="saveComparison(false)">${n===total?"查看我的总结":"保存，下一段"} <span aria-hidden="true">→</span></button></div></nav>`;
+}
+
+// This is a reflection of explicit answers. Neither task frequency nor
+// questionnaire scores determine the participant's interest or next step.
+// One optional question, anchored to the first difference the student
+// reported, otherwise to the first conditional/uncertain or similar pair.
+// No algorithmic mismatch, no response required, no inferred personal trait.
+const considerAgain={
+  K17:"如果不用找故障，只要按说明换好零件，你的感受会一样吗？",
+  K42:"假如只需要查明原因，不用负责修好设备，你还想接着查吗？",
+  K08:"如果线路已经定好，只需要把它画得更容易看懂，你还想试吗？",
+  K31:"如果整理好的单据只给自己用，你的感受会一样吗？",
+  K25:"如果把给一班学生上课换成单独教一位同学，你的感受会变吗？",
+  K53:"如果人手和时间都已定好，不需要再跟别人商量，你的感受会变吗？",
+  K14:"如果只需要核对箱子的记录，不用决定怎么分，你还想试吗？",
+  K66:"如果零件已经装好，只需要反复试送、找出问题，你还想试吗？",
+  K37:"如果两边消息完全一致，不用判断哪条更可靠，你的感受会变吗？",
+  K72:"如果换成给新生画校园路线图，你对画图这件事的感觉会变吗？",
+  K49:"如果不用带人走一遍，只要写一份路线说明，你的感受会变吗？",
+  K20:"如果不用赶时间，仍要协调两边的安排，你还想试吗？",
+};
+function takeawayPage(){
+  const rows=s.cards.map(card=>({card,g:compareInfo(card),v:s.insights.find(v=>v.cardId===card.id)}));
+  const picked=rows.filter(({v,g})=>g&&v&&(v.link||v.aspect||v.next));
+  const trials=picked.filter(({v})=>v.next==="yes");
+  const selected=picked.filter(({v})=>v.aspect==="a"||v.aspect==="b");
+  const focus=picked.find(r=>r.v.link==="different")||picked.find(r=>["depends","unclear"].includes(r.v.link))||picked.find(r=>r.v.link==="same");
+  const prompt=focus?`<div class="take-prompt"><b>换个情况想一想</b><span>${esc(considerAgain[focus.card.activity_id])}</span></div>`:"";
+  const description=focus?.v.link==="different" ? "你觉得「"+esc(focus.g.item)+"」和「"+esc(focus.card.title)+"」带给你的感受不同。":selected.length
+    ?"你觉得"+selected.map(({v,g})=>"「"+esc(g[v.aspect])+"」").join("、")+"更吸引你。"
+    :picked.length?"下面是你刚刚对这些经历的看法。":"你没有填写对照问题。下面只列出问卷回答和完成的任务。";
+  const lines=rows.map(({card,g,v})=>{
+    if(!g || !v)return "";
+    const result=v.link?compareLinks[v.link]:"未作比较";
+    const aspect=v.aspect==="neither"?"两部分都没吸引我":v.aspect==="unsure"?"还说不准哪部分更吸引我":
+      v.aspect?"吸引我的是「"+g[v.aspect]+"」":"";
+    const next=v.next?({yes:"愿意试试",maybe:"还没决定要不要试",no:"暂时不想试"})[v.next]:"";
+    const answer=[aspect,next].filter(Boolean).map(esc).join("，");
+    const gLabel=esc(g.category)+"活动";
+    const status=(!v.link&&!v.aspect&&!v.next)?"未填写":result;
+    return `<div class="takeRow">
+      <div class="take-q"><small>${gLabel}　${g.score} / 20</small>
+        <strong>${esc(g.item)}</strong><span>问卷回答　${esc(g.rating)}</span></div>
+      <div class="take-work"><small>${esc(card.method)}</small><strong>${esc(card.title)}</strong><span>${esc(card.summary)}</span></div>
+      <div class="take-say"><small>我的对照</small><strong>${esc(status)}</strong>${answer?"<span>"+answer+"</span>":""}</div>
+    </div>`;
+  }).join("");
+  const goal=trials.length?
+    `<div class="take-ideas"><b>你愿意尝试的事</b><ul>${trials.map(({card})=>"<li>"+esc(card.example)+"</li>").join("")}</ul></div>`:"";
+  return `<div id="takeaway"><div class="cmp-title"><h1>我对工作兴趣的看法</h1></div>
+    <p class="take-intro">${description}</p>
+    <div class="take-list">${lines}</div>${goal}${prompt}
+    <details class="take-scores"><summary>查看问卷里的六类兴趣自评</summary>${validProfile()?interestPanel():""}</details>
+    <nav class="cmp-nav"><small>只有问卷计分。这里汇总的是你的回答，不能据此判断职业是否适合你。</small>
+      <button class="primary" type="button" id="endTakeaway" onclick="act('takeaway')">继续，查看结束说明 <span aria-hidden="true">→</span></button></nav></div>`;
+}
+
 function research(st) {
+  if(st==="compare")return comparePage();
+  if(st==="takeaway")return takeawayPage();
   if (c.delivery === "PAPER" && st === "consent") {
     return "<h1>请确认参加条件</h1>" +
       '<section role="group" aria-labelledby="qualPrompt"><p id="qualPrompt">你已满 18 周岁，并且是在读大学生吗？</p>' +
@@ -541,6 +683,8 @@ function render() {
 function afterPaint() {
   if (previewMode || !s || s.paused || document.hidden) return;
   const st = s.stage;
+  if(st==="compare"&&!s.presented)act("compareShown",{cardId:s.cards[s.index].id},true);
+  if(st==="takeaway"&&!s.presented)act("takeawayShown",{},true);
   if (st === "judgment" && !s.card.jShown) act("cardShown", {}, true);
   if (c.times[st] && !s.deadline && (st !== "review" || app.querySelector(".scores")))
     act("ready", {}, true);

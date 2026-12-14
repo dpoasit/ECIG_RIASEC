@@ -3,9 +3,9 @@
   "candidate_only": true,
   "stage": "S2",
   "study_id": "HCII1103",
-  "config_version": "S2-SYN-v4.2",
+  "config_version": "S2-SYN-v4.2-P6",
   "formal_mode_enabled": false,
-  "purpose": "方案 A · 三段相连事件。选择策略，依据反馈修订，比较发现与实施的完整形式。仅用于合成演练，时限与工作活动语义待核。",
+  "purpose": "方案 A · 三段相连事件。选择策略，依据反馈修订，比较发现与实施的完整形式。体验评价后按完整经历提供兴趣对照与个人总结。仅用于合成演练，时限与工作活动语义待核。",
   "workflow": [
     "01_CONSENT",
     "02_BASELINE",
@@ -16,6 +16,8 @@
     "05_REFLECTION",
     "06_EPISODE_JUDGMENT",
     "07_EXPERIENCE",
+    "07_COMPARE",
+    "07_TAKEAWAY",
     "08_DEBRIEF"
   ],
   "allocation": {
