@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>潮汐方舟 v4.2 P8 · 离线预览</title>
+<title>潮汐方舟 v4.2 P9 · 离线预览</title>
 <style>* {
   box-sizing: border-box;
 }
@@ -758,6 +758,111 @@ body:is(.review,.takeaway) article{padding:clamp(16px,1.8vw,25px)}
  .take-overview .take-prompt{line-height:1.45;font-size:15px}
 }
 
+/* P9: common crew decisions and two independently sourced summaries. */
+body.roster main{width:min(1170px,96%)}
+body.roster article{padding:clamp(14px,2vw,28px)}
+.roster-board{line-height:1.45}
+.duty-scene{position:relative;isolation:isolate;overflow:hidden;padding:16px 24px;background:#0b3541;border-radius:14px;color:white}
+.duty-scene h1{color:white;font-size:clamp(21px,2vw,28px);margin:3px 0;line-height:1.35;outline:none}
+.duty-scene p{margin:0;max-width:75%;color:#ecf7f7}
+.duty-scene span{font-size:14px;font-weight:650;color:#81e7d4;letter-spacing:.08em}
+.duty-scene div[aria-hidden]{position:absolute;z-index:-1;inset:0 0 0 57%;mask-image:linear-gradient(to right,transparent,#000 65%)}
+.duty-scene svg{width:100%;height:100%;display:block}
+.duty-how,.duty-nav{display:flex;gap:16px;align-items:center;margin:18px 0 10px;flex-wrap:wrap}
+.duty-how h2{margin:0;font-size:19px}
+.duty-how p,.duty-hint{color:#446065;margin:0;font-size:15px}
+.duty-lines{border-block:1px solid #d6e4e1}
+.duty-lines [data-job]{display:grid;grid-template-columns:minmax(0,1fr) minmax(586px,58%);align-items:center;gap:10px;padding:10px 0}
+.duty-lines [data-job]+[data-job]{border-top:1px solid #dde7e4}
+.duty-lines [data-job]>div:first-child{font-size:16px;font-weight:550}
+.duty-buttons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) .68fr;gap:6px}
+.duty-buttons button{border-color:#bfcece;font-weight:500;border-radius:9px;font-size:15px;background:#fafcfc;color:#20424a;line-height:1.4;min-width:0;padding:10px 2px}
+.duty-buttons button:hover{background:#e3f3ef;border-color:#4f918a}
+.duty-buttons [data-value=skip]{background:transparent;color:#47646a;border-style:dashed}
+.duty-buttons [aria-pressed=true],.duty-buttons [aria-pressed=true]:hover{background:#0b665e;color:white;box-shadow:inset 0 -3px #084941;border-color:#06544b;font-weight:bold}
+.duty-buttons [data-value=skip][aria-pressed=true]{background:#475c66}
+.duty-nav{justify-content:space-between;margin:14px 0 8px}
+#dutyLeft{color:#0f625e;font-size:15px}
+.duty-hint{text-align:right;font-size:14px}
+.sideProfile .profileHead,.sideProfile .profileRow>summary{grid-template-columns:1.15fr 1fr 1fr}
+.sideProfile .profileHead b:last-child{padding:0;text-align:center}
+.profileRow .taskNum meter::-webkit-meter-optimum-value{background:#b95d1d}
+.profileRow .taskNum meter::-moz-meter-bar{background:#b95d1d}
+.profileRow .source-list ol{margin:6px 0;padding:0}
+.profileRow .source-list li{display:block;margin:5px 0;padding:5px 0;border-bottom:1px solid #d5e4df}
+.source-list li strong{display:block;color:#934823}
+.source-list div{margin:6px 0}
+.duty-impact,.fork-option .duty-impact{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;justify-content:space-between;margin-top:6px;line-height:1.45;font-size:14px;color:#405961}
+.fork-option .duty-impact span{font-size:inherit;line-height:inherit;color:inherit;margin:0}
+.duty-impact b{color:#924511;font-weight:700}
+.cmp-side .duty-impact{justify-content:flex-start}
+.fork-content .duty-reason{font-size:15px;margin:8px 0 0;color:#273f47;padding:7px 11px;background:#fdf5e7;border-left:3px solid #bf722d;line-height:1.55}
+.fork-content .duty-reason b{color:#794015}
+.fork-grid.all-paths .fork-option{display:flex;flex-direction:column;justify-content:space-between;padding:8px 13px}
+.fork-grid.all-paths .fork-option>span{flex:1;line-height:1.42;font-size:15px;margin-top:2px}
+@media(min-width:1001px) and (max-height:820px){
+ body.roster article,body.review article{padding:12px 18px}
+ .duty-scene{padding:10px 20px}
+ .duty-how{margin:12px 0 8px}
+ .duty-lines [data-job]{padding:6px 0}
+ .duty-buttons button{padding:8px 1px}
+ .duty-nav{margin:9px 0 5px}
+ .duty-nav button{padding-block:7px}
+ .fork-grid.all-paths .fork-option{padding:5px 10px}
+ .fork-option .duty-impact{margin-top:3px}
+ .fork-content .duty-reason{font-size:14px;margin-top:5px;padding:5px 10px}
+ .sideProfile .profileNote{font-size:14px}
+}
+@media(max-width:1000px){
+ .duty-lines [data-job]{display:block}
+ .duty-lines [data-job]>div:first-child{margin-bottom:8px}
+ .duty-how{gap:6px}
+}
+@media(max-width:640px){
+ .duty-buttons{grid-template-columns:repeat(3,1fr)}
+ .duty-buttons button{font-size:14px}
+ .duty-scene{padding:14px}
+ .duty-scene p{max-width:100%}
+ .duty-scene div[aria-hidden]{opacity:.28;inset:0 0 0 25%}
+ .duty-nav{gap:6px}
+ #dutyLeft{width:100%;order:-1}
+ .duty-hint{text-align:left}
+ .profileRow .taskNum,.profileRow .selfNum{font-size:16px}
+}
+
+body.roster header{padding:8px 0}
+body.roster #stage{margin-bottom:7px}
+body.roster .roster-board{background:none;padding:0;margin:0}
+body.roster .duty-buttons button,body.roster .duty-nav button{margin:0}
+body.roster #foot{margin-top:10px}
+.fork-content>.duty-impact{justify-content:flex-start;}
+@media(min-width:1001px) and (max-height:790px){
+ body.roster .duty-scene{padding:8px 18px}
+ body.roster .duty-lines [data-job]{padding:5px 0}
+ body.roster .duty-buttons button{padding:7px 0}
+ body.roster .duty-how{margin:10px 0 6px}
+ body.roster header,body.review header{padding:4px 0}
+ body:is(.roster,.review) #stage{margin:0 0 4px}
+ body.roster .duty-nav{margin:6px 0 3px}
+ body.review .route-grid .route-overview{grid-template-columns:86px 1fr;gap:10px}
+ body.review .route-overview .rec-lens .rec-see{font-size:13px;padding:2px 4px;white-space:nowrap;justify-content:center}
+ body.review .route-overview .rec-see svg{display:none}
+ body.review .route-overview .rec-lens{height:auto;margin:0}
+ body.review .route-overtext h2{margin:2px 0 1px}
+ body.review .route-overtext p{line-height:1.38}
+ body.review .fork-tabs{margin:4px 0}
+ body.review .journey .sail-summary{display:none}
+ body.review .journey .journey-stop{padding-block:6px}
+ body.review .fork-grid.all-paths .fork-option{padding-block:4px}
+ body.review .fork-grid.all-paths .fork-option>span{font-size:14px}
+ body.review .route-overview .route-label b{font-size:13px}
+ body.review .fork-grid{gap:6px}
+ body.review nav.route-actions{margin-top:4px;padding-top:6px}
+ body.review nav.route-actions button{padding-block:5px}
+ body.review .trip-head{margin-bottom:6px}
+ body.review .journey{margin:8px 0 10px}
+}
+
 /* A single sea-green palette ties the research forms to the three decks. */
 :root{--deep:#0a202d;--on:#f8f1db;--glow:#75e4cd;--sun:#ffbf72;--glass:#183946;--edge:#335562}
 body {font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
@@ -1342,7 +1447,7 @@ button.log-btn:hover{color:#fff1ca;border-color:#ffd697}
         <path d="M6 21h24l-5 7H11ZM17 7v11H8ZM20 10l8 8h-8Z" fill="#fffcf5"/>
         <circle cx="26" cy="9" r="2.5" fill="#f3bd75"/>
       </svg>潮港日志</b>
-      <small class="synthetic">离线预览 v4.2 P8 · 不计时，不保存</small>
+      <small class="synthetic">离线预览 v4.2 P9 · 不计时，不保存</small>
       <strong id="clock" role="timer"></strong>
     </header>
 <article id="app" tabindex="-1"></article>
@@ -2074,7 +2179,7 @@ function relayIcon(code,step,n){
 }
 function relayResult(o,ctx){
   const r=c.relay[s.eventIndex],k=s.helpPick,job=k&&r[k],answers=s.helpAnswers||[],n=answers.length;
-  const onward=s.eventIndex===2?(previewMode?"回看试玩":"结束任务并回看"):"前往"+course[s.eventIndex+1];
+  const onward=s.eventIndex===2?(previewMode?"去分工":"结束任务，去分工"):"前往"+course[s.eventIndex+1];
   const game=ctx.game;
   const bar=(caption,captionBtn)=>`<div class="finishRow"><div><b>${esc(ctx.route.result)}</b><p>${esc(caption)}</p></div>${btn(captionBtn,"act('finish')","launch")}</div>`;
   const intro=`<div class="relay-label"><span>已完成　${esc(o.title)}</span><b>${esc(ctx.route.reviewBenefit)}</b></div>`;
@@ -3395,7 +3500,7 @@ function preview(arm,index=0,voyage=[]) {
   render();
 }
 function previewTools(){
-  return '<small>任务预览 v4.2 P8 · 不保存</small><div class="peek">'+
+  return '<small>任务预览 v4.2 P9 · 不保存</small><div class="peek">'+
     '<select id="previewCourse" aria-label="跳到任务" onchange="preview(s.arm,Number(this.value))">'+course.map((v,i)=>'<option value="'+i+'" '+(s.eventIndex===i?'selected':'')+'>0'+(i+1)+' · '+v+'</option>').join('')+'</select>'+
     btn('重看本段','preview(s.arm,s.eventIndex,s.voyage)')+
     btn(s.arm==='GAME'?'切到情境组':'切到游戏组',"preview(s.arm==='GAME'?'SCENARIO':'GAME',s.eventIndex)")+
@@ -3468,7 +3573,7 @@ function demoCup(){
 }
 function robot(){return '<div id="bot" aria-hidden="true"><div>'+arkHero()+'</div></div>'}
 function quitLeg(){
-  if(confirm(s.eventIndex===2?'提前结束这一段并结束预览吗？未完成的步骤不会记为完成。':'提前结束这一段并进入下一段吗？无法返回。'))act('finish');
+  if(confirm(s.eventIndex===2?(previewMode?'提前结束这一段并进入分工吗？':'提前结束这一段并进入分工吗？未完成的步骤不会记为完成。'):'提前结束这一段并进入下一段吗？无法返回。'))act('finish');
 }
 function play(){
   const g=s.arm==='GAME';
@@ -3701,7 +3806,7 @@ function inspectBench(){
 const $ = id => document.getElementById(id), app = $("app");
 const esc = value => String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const btn = (t,fn,cls="") => '<button type="button" class="'+cls+'" onclick="'+esc(fn)+'">'+esc(t)+'</button>';
-const c = {"example":{"workSummaries":{"K17":"检查设备，换零件再试","K42":"对照记录，查找原因","K08":"设计线路，画出接线方法","K31":"分类整理，方便接班核对","K25":"示范分货，教新人核对","K53":"和别组商量借人或借车","K14":"核对检查结果，分拣货物","K66":"装好零件，边试边调","K37":"比较消息，核实路况","K72":"设计标记，让人看懂路线","K49":"陪新人走一遍，帮她记路","K20":"商量先送什么，安排车次"},"workActivities":{"K17":"检查设备哪里出了问题，换上合适的零件再试一次。","K42":"对照两份记录，找出设备出问题的原因。","K08":"设计线路的走向，用颜色和标记让人看懂怎么接线。","K31":"把单据分好类、排好顺序，方便同事核对。","K25":"教新同事对照清单，按箱号分货。","K53":"和另一组商量谁来帮忙、什么时候搬货。","K14":"查清哪些箱子已经检查过，分好货并标明发给谁。","K66":"装好设备的零件，边试边调，让货物送得更稳。","K37":"对照几条说法不同的消息，查清哪条路能走。","K72":"设计路牌的位置和标记，让人一眼看懂哪条路能走。","K49":"带新人走一遍路线，帮她记住下次怎么走。","K20":"两组都要用车，商量先送什么、怎么送。"},"everydayWork":{"K17":"检查一台开不了机的电脑，换个电源再试一次。","K42":"电脑总是死机，查查每次死机时都在运行哪些软件。","K08":"给展台画接线图，用不同颜色标出每条线。","K31":"按日期和设备编号整理维修单，方便同事查找。","K25":"教新同事对照订单，找出包裹里装错的商品。","K53":"同时办两场活动，和另一组商量怎么分配人手和推车。","K14":"按检查结果分拣快件，标明哪些能发走、哪些要留下。","K66":"调好包装机的滚轮，用几个纸箱试试还会不会卡住。","K37":"对照施工通知和现场照片，确认哪条路还能通行。","K72":"给校园开放日画路线图，标出各个入口和转弯处。","K49":"带新同事熟悉楼层，帮她记住去各个科室的路。","K20":"两家店都在等货，和店员商量送货的顺序和时间。"},"activityTags":{"K17":"R","K42":"I","K08":"A","K31":"C","K25":"S","K53":"E","K14":"C","K66":"R","K37":"I","K72":"A","K49":"S","K20":"E"},"ratings":["4","5","3","3","4","2","2","4","4","3","4","3","3","3","3","1","5","4","5","2","1","4","4","4","4","5","3","2","3","5"],"scores":[13,14,9,8,15,13]},"docs":{"items":["制作厨房橱柜","研发一种新药","写书或创作戏剧剧本","帮助他人处理个人生活或情绪方面的困扰","管理一家大型公司的一个部门","在大型网络中的多台计算机上安装软件","维修家用电器","研究减少水污染的方法","作曲或编曲","为他人提供职业指导","自己创业","使用计算器进行计算","组装电子零件","做化学实验","为电影制作特效","为他人进行康复治疗","就商业合同进行谈判","记录货物的收发情况","驾驶货车把包裹送到办公场所和住家","用显微镜检查血液样本","为戏剧演出绘制舞台布景","在非营利机构做志愿服务","推广一个新系列的服装","用手持式电脑盘点物资","在发货前检验零部件的质量","研究更准确地预报天气的方法","为电影或电视节目写剧本","给高中生上课","在百货商店销售商品","为单位的邮件盖戳、分类并分发"],"choices":["非常不喜欢","不喜欢","不确定","喜欢","非常喜欢"]},"source":"SYNTHETIC","tasks":[{"event_id":"power","place":"供能舱","title":"修好主灯","shared_goal":"方舟的主灯一直闪。选一种办法让灯稳定亮起来，船员才能看清航道。","departure":"主灯又亮了。码头还有一批补给要送上船。","time":"05:40","initial_state":"UNSTABLE","initial_budget":1,"view_cost":0,"commit_cost":1,"one_committed_activity":true,"finish_rule":"完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。","options":[{"activity_id":"K17","station":"电池台","title":"换主灯电池","clue":"主灯靠左右两块电池供电。开灯时，两边都要有 5 格电，灯才不会闪。","goal_contribution":"测一测哪边电量不够，换上备用电池，再试开主灯。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"power_K17","cost":1,"outcome_text":"方舟的主灯稳定亮起来了。","branch_source":0},{"activity_id":"K42","station":"监测仪","title":"查找故障线路","clue":"主灯和电机共用 A、B 两条供电线。灯闪时，电机也忽快忽慢。","goal_contribution":"找出并断开有问题的线路，让另一条线给主灯供电。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"power_K42","cost":1,"outcome_text":"方舟的主灯稳定亮起来了。","branch_source":0},{"activity_id":"K08","station":"画线台","title":"画出供电线路","clue":"主灯的电线断了。维修员需要一张图，看看新电线该从哪里绕过去。","goal_contribution":"画出新线路，帮维修员把主灯接回电源。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"power_K08","cost":1,"outcome_text":"方舟的主灯稳定亮起来了。","branch_source":1},{"activity_id":"K31","station":"检查台","title":"整理检查单","clue":"维修员要查主灯两条供电线的电压。检查单里混进了旧单和重复的单子。","goal_contribution":"整理检查单，方便维修员逐项检查，恢复主灯供电。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"power_K31","cost":1,"outcome_text":"方舟的主灯稳定亮起来了。","branch_source":1}]},{"event_id":"supply","place":"物资码头","title":"把补给送上船","shared_goal":"码头人手不够，箱子还没搬完。选一种办法，帮船员把补给送上方舟。","departure":"补给能继续装船了。刚涨过潮，接班的人还不知道该走哪条路。","time":"12:15","initial_state":"DELAYED","initial_budget":1,"view_cost":0,"commit_cost":1,"one_committed_activity":true,"finish_rule":"完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。","options":[{"activity_id":"K25","station":"阿禾","title":"教阿禾核对箱号","clue":"新来的阿禾负责给方舟发货。几只箱子的编号很像，她怕发错。","goal_contribution":"教阿禾对照发货清单分货。箱号对得上就送上船，对不上就留下。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"supply_K25","cost":1,"outcome_text":"补给可以继续装船了。","branch_source":2},{"activity_id":"K53","station":"通讯台","title":"借人或借车搬货","clue":"码头人手不够，货还没装上方舟。隔壁船舱的负责人林舟能派人帮忙，也能借车。","goal_contribution":"跟林舟商量借人还是借车、借多长时间，再安排人帮他做完手头的活。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"supply_K53","cost":1,"outcome_text":"补给可以继续装船了。","branch_source":2},{"activity_id":"K14","station":"物资架","title":"分配补给箱","clue":"甲、乙两组在船上等物资。码头有六箱，只有检查完的才能送上船。","goal_contribution":"把没查完的箱子放到一边，再把能送的分给两组，记清每箱送给谁。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"supply_K14","cost":1,"outcome_text":"补给可以继续装船了。","branch_source":1},{"activity_id":"K66","station":"传送台","title":"修好传送台","clue":"码头靠传送台把补给箱送上船。台面中间缺了两段，箱子过不去。","goal_contribution":"补上两段缺口，调平传送台，让箱子顺利送上船。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"supply_K66","cost":1,"outcome_text":"补给可以继续装船了。","branch_source":0}]},{"event_id":"handover","place":"交接塔","title":"告诉大家怎么走","shared_goal":"刚涨过潮，西边的路可能被水淹了。帮接班的人弄清该走哪条路。","departure":"接班的人知道怎么走了，方舟可以准备出港。","time":"18:20","initial_state":"CONFLICT","initial_budget":1,"view_cost":0,"commit_cost":1,"one_committed_activity":true,"finish_rule":"完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。","options":[{"activity_id":"K37","station":"记录台","title":"核对通行消息","clue":"涨潮可能淹了路。东边能走，西边能走的消息可能已经过时了。","goal_contribution":"查清哪些消息是涨潮后在现场看到的，告诉接班的人该走哪条路。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"handover_K37","cost":1,"outcome_text":"接班的人知道东边能走，西边还要再确认。","branch_source":0},{"activity_id":"K72","station":"绘图台","title":"画通道指示图","clue":"东边能走，西边还不知道能不能走。接班的人需要一张指路图。","goal_contribution":"在图上标清东、西两条路的情况，给接班的人指路。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"handover_K72","cost":1,"outcome_text":"接班的人知道东边能走，西边还要再确认。","branch_source":1},{"activity_id":"K49","station":"阿禾","title":"教阿禾认路","clue":"阿禾要去交接塔接班。有人还在转发旧通知，她弄不清该走哪条路。","goal_contribution":"东边能走，西边要等新通知。帮阿禾认清去交接塔和回来时的路。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"handover_K49","cost":1,"outcome_text":"接班的人知道东边能走，西边还要再确认。","branch_source":2},{"activity_id":"K20","station":"调度桌","title":"安排四班车","clue":"西边能不能走还不清楚，司机只能走东边。仓库怕鲜鱼变质，检查组急着上船复查主灯。","goal_contribution":"帮接班的司机排好四班车，再想办法腾出车来，以备临时需要。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"handover_K20","cost":1,"outcome_text":"接班的人知道东边能走，西边还要再确认。","branch_source":2}]}],"relay":[{"prompt":"码头要开工了。阿禾第一次值班，两盏信号灯还没人管。你想接哪件事？","L":{"code":"S","title":"教阿禾发信号","brief":"给她示范一次，再帮她纠正顺序。","steps":[{"title":"示范开工信号","instruction":"船员得先看清脚下。把照亮甲板的白灯放到第一步。","tiles":["绿灯 · 开始搬货","白灯 · 照亮甲板","红灯 · 暂停"],"correct":"b","hint":"先照亮甲板，别急着搬货。"},{"title":"帮阿禾改正第二步","instruction":"阿禾把第二步摆成了红灯。换掉它，让码头知道可以搬货了。","tiles":["绿灯 · 开始搬货","白灯 · 照亮甲板","红灯 · 暂停"],"correct":"a","hint":"红灯让人停下，白灯只负责照明。"}],"result":"阿禾自己按先白后绿的顺序发了信号，搬运员开始上船。","focus":"示范顺序，再针对新人的错误给提示","example":"带新同事练习开店流程，看他哪里容易弄错。"},"R":{"code":"E","title":"安排两人值班","brief":"按到岗时间分工，让两边都有人照应。","steps":[{"title":"排开工前的班","instruction":"先派一名已到船上的人开白灯。阿禾还在码头，林舟在船上，司机要留在车里。","tiles":["阿禾 · 在码头","司机 · 在车里","林舟 · 在船上"],"correct":"c","hint":"找已经在船上的人。"},{"title":"安排码头的接应","instruction":"白灯亮了。让码头上空着的人发绿灯，林舟继续照明，司机留在车上。","tiles":["阿禾 · 在码头","司机 · 在车里","林舟 · 在船上"],"correct":"a","hint":"别让负责照明的人离岗。"}],"result":"林舟负责照明，阿禾在码头发出绿灯信号，两处都有了人手。","focus":"根据人手和时间安排谁先上岗、谁来接应","example":"给活动现场的志愿者分配入口和接待岗位。"}},{"prompt":"货已经上船。下一批搬运员要从码头走到船舱，路上有个岔口。你想帮哪一边？","L":{"code":"I","title":"查出哪里最费时间","brief":"对照两趟用时，找到让人停下来的地方。","steps":[{"title":"找出慢下来的那段路","instruction":"上次和这次走的是同一条路。找出这次多花了时间的那段。","tiles":["码头　2 → 2 分","岔口　1 → 5 分","船舱　3 → 3 分"],"correct":"b","hint":"箭头前是上次，箭头后是这次。哪段变久了？"},{"title":"查明耽搁的原因","instruction":"记录显示大家在岔口停了 4 分钟。把当时发生在岔口的事贴到时间线上。","tiles":["码头 · 清点货物","船舱 · 腾出地方","岔口 · 停下问路"],"correct":"c","hint":"查看记录中的地点。"}],"result":"查到搬运员在岔口停下来问路。下一班派人在那里带路。","focus":"比较两次记录，找出变化并核对原因","example":"对照两天的排队记录，查明哪里耽搁了时间。"},"R":{"code":"A","title":"做一块指路牌","brief":"用图形和方向把去船舱的路画清楚。","steps":[{"title":"选路牌的图案","instruction":"左边是休息室，右边是放货的船舱。用一个图案告诉大家这块牌是给搬货的人看的。","tiles":["箱子","椅子","餐具"],"correct":"a","hint":"找能代表货物的图案。"},{"title":"补上方向","instruction":"船舱在岔口右边。把箭头摆到箱子旁边，指向船舱。","tiles":["向左","直行","向右"],"correct":"c","hint":"站在岔口面向路牌，船舱在右手边。"}],"result":"箱子和向右的箭头出现在岔口，搬运员不用停下来问路了。","focus":"把用途和方向变成一眼能看懂的图形","example":"给展览入口设计只靠图标就能看懂的指路牌。"}},{"prompt":"接班的人已经知道走东边。天快黑了，路口要装灯，值班室也要留一份最新记录。你想接哪件事？","L":{"code":"R","title":"装好路口的灯","brief":"把灯固定到东边，再接上合适的电源线。","steps":[{"title":"固定灯座","instruction":"从值班室往外看，右手边是东边。把灯座装到东边的立柱上。","tiles":["西边立柱","值班室","东边立柱"],"correct":"c","hint":"灯要照亮能通行的东边。"},{"title":"接上电源线","instruction":"灯座上的接口是三角形。找出形状相同的插头，接上后试灯。","tiles":["圆形插头","三角形插头","方形插头"],"correct":"b","hint":"看灯座上的形状，选一样的。"}],"result":"东边的路灯亮了。下一班人天黑后也能找到入口。","focus":"选好安装位置，再配对零件把设备接通","example":"在活动场地安好照明灯，接线后试亮。"},"R":{"code":"C","title":"更新通行记录","brief":"找出最新通知，把两边的状态写清楚。","steps":[{"title":"留下最新通知","instruction":"值班室只保留今天最后一次核实的记录。把时间最晚的通知归到今天的值班表。","tiles":["今天 17:50","今天 18:20","昨天 19:00"],"correct":"b","hint":"看清日期，再比较时间。"},{"title":"填好通行状态","instruction":"18:20 的记录只确认东边能走，西边还没人确认。把对应的标记放进值班表。","tiles":["东边能走，西边未确认","两边都能走","西边能走，东边未确认"],"correct":"a","hint":"不能把没确认的路写成能走。"}],"result":"值班表保留了 18:20 的消息，接班的人不会再把旧通知当成最新安排。","focus":"按时间筛选记录，区分已确认和未确认的信息","example":"核对几份排班表，把最新安排登记给下一班。"}}],"labs":{"K25":{"clue":"新来的阿禾负责给方舟发货。几只箱子的编号很像，她怕发错。","goal":"教阿禾对照发货清单分货。箱号对得上就送上船，对不上就留下。","question":"阿禾问：“有的箱号只差一位，我怕看错。能教教我吗？”你先用哪箱货做示范？","plans":{"A":{"title":"先看箱号相符的箱子","desc":"把箱子标签和发货清单放在一起，教她认出能发走的货，再看容易出错的地方。","feedback":"阿禾知道该核对哪些信息了，但怕一忙起来就看错箱号的最后一位。","reviewProblem":"阿禾担心忙起来会看错箱号的最后一位。"},"B":{"title":"先看箱号不符的箱子","desc":"先找出标签和清单哪里不同，解释为什么要留下这箱货，再看能发走的货。","feedback":"阿禾看出了差别，却怕发错货，想把号码相似的箱子都留下。","reviewProblem":"阿禾怕发错货，想把号码相似的箱子都留下。"}},"adjust":"下一批货要由阿禾自己分。怎么帮她看清号码的差别？","changes":{"X":{"title":"标出容易看错的数字","desc":"把容易看错的数字标在纸条上，留给她对照。换了号码就得重新标。"},"Y":{"title":"陪她再分一次","desc":"让她先分三箱，再一起检查哪箱分错了。下一批她得自己分。"}},"routes":{"AX":{"steps":[{"title":"找出标签和清单都有的两项信息","valid":["ac","ca"]},{"title":"示范按箱号分货","valid":["adf"]},{"title":"标出两串号码中不同的两位","valid":["bd","db"]}],"result":"阿禾照着纸条分清了相似的箱号，下一批货可以上船了。","reviewBenefit":"阿禾照着纸条核对箱号，货能送上方舟了。"},"AY":{"steps":[{"title":"找出标签和清单都有的两项信息","valid":["ac","ca"]},{"title":"示范按箱号分货","valid":["adf"]},{"title":"检查阿禾有没有分错货","valid":["adf"]}],"result":"阿禾改正了分错的箱子，接着给船上发货。","reviewBenefit":"阿禾改正了分货时的错误，继续给方舟发货。"},"BX":{"steps":[{"title":"找出标签和清单对不上的两项","valid":["bc","cb"]},{"title":"示范按箱号分货","valid":["bce"]},{"title":"标出两串号码中不同的两位","valid":["ac","ca"]}],"result":"阿禾对照纸条，分清了哪些箱子可以送上船。","reviewBenefit":"阿禾认出了号码相符的箱子，货能送上方舟了。"},"BY":{"steps":[{"title":"找出标签和清单对不上的两项","valid":["bc","cb"]},{"title":"示范按箱号分货","valid":["bce"]},{"title":"检查阿禾有没有分错货","valid":["bce"]}],"result":"阿禾重新核对了留下的箱子，把号码相符的货送上了船。","reviewBenefit":"阿禾把号码相符的箱子送上了方舟。"}},"plainTitle":"教阿禾核对箱号"},"K53":{"clue":"码头人手不够，货还没装上方舟。隔壁船舱的负责人林舟能派人帮忙，也能借车。","goal":"跟林舟商量借人还是借车、借多长时间，再安排人帮他做完手头的活。","question":"码头还需要半小时搬货，林舟那边也有活要干。你想借人还是借车？","plans":{"A":{"title":"请人来搬货","desc":"借几个人来搬货。作为交换，码头要派人帮林舟清点和登记货物。","feedback":"林舟愿意派人来，但上次人回来晚了，大家等了很久才开始清点。","reviewProblem":"林舟担心人回来晚了，耽误清点货物。"},"B":{"title":"借一辆平板车","desc":"借辆平板车，一次能多搬几箱。作为交换，码头要派人洗车、保养车。","feedback":"上次车停得太远，林舟找了很久。这次他希望下班前把车送回装车台。","reviewProblem":"林舟担心下班前收不到借出的车。"}},"adjust":"林舟怕耽误下一班的工作。怎么保证人或车能按时回去？","changes":{"X":{"title":"排好还车或送人回去的时间","desc":"腾出两个时段，先把人或车送回去，再点名或验车。码头要调整排班。"},"Y":{"title":"请别组的人来帮忙","desc":"请别组派人接班或帮忙还车。码头不用改排班，但别组得腾出人手。"}},"routes":{"AX":{"steps":[{"title":"选两个时段请人来搬货","valid":["ab","ad","bd"]},{"title":"安排人手帮林舟清点和登记","valid":["ab","ad","bc","cd"]},{"title":"约好人员返回和点名的时间","valid":["ac","ad","cd"]}],"result":"林舟确认了点名时间，派人来码头帮忙把货搬上船。","reviewBenefit":"林舟派人到码头帮忙，方舟能继续装货了。"},"AY":{"steps":[{"title":"选两个时段请人来搬货","valid":["ab","ad","bd"]},{"title":"安排人手帮林舟清点和登记","valid":["ab","ad","bc","cd"]},{"title":"安排人接应和替班","valid":["ab","ad","bc","cd"]}],"result":"接应和替班的人都有了，林舟派人来码头搬货。","reviewBenefit":"有人接班，林舟能派人帮方舟装货。"},"BX":{"steps":[{"title":"选两个时段借车搬货","valid":["ac","ad","cd"]},{"title":"安排人手清洗和保养车子","valid":["ac","bd","cd","ab"]},{"title":"约好还车和验车的时间","valid":["ab","ad","bd"]}],"result":"双方约好了还车和验车时间。林舟借出了车，码头继续装货。","reviewBenefit":"林舟借出了平板车，码头能继续给方舟装货。"},"BY":{"steps":[{"title":"选两个时段借车搬货","valid":["ac","ad","cd"]},{"title":"安排人手清洗和保养车子","valid":["ac","bd","cd","ab"]},{"title":"安排人送车和接车","valid":["ac","bd","cd","ab"]}],"result":"送车和接车的人都安排好了，林舟借出了平板车。","reviewBenefit":"码头借到了平板车，能多运几箱货上船。"}},"plainTitle":"借人或借车搬货"},"K49":{"clue":"阿禾要去交接塔接班。有人还在转发旧通知，她弄不清该走哪条路。","goal":"东边能走，西边要等新通知。帮阿禾认清去交接塔和回来时的路。","question":"阿禾听说西边还要等通知，以为以后都不能走西边了。你打算先怎么帮她？","plans":{"A":{"title":"先看地图认路","desc":"从码头出发，带她找出能走的路，再解释为什么暂时不走西边。","feedback":"阿禾找到了交接塔，却以为回去时西边就一定能走。","reviewProblem":"阿禾以为回去时西边就能走。"},"B":{"title":"先分清新旧通知","desc":"先帮她分清新旧通知，再带她从候船区走到交接塔。","feedback":"阿禾知道西边还得等通知，但担心回去时会跟着旧路牌走错。","reviewProblem":"阿禾怕自己跟着旧路牌走错。"}},"adjust":"阿禾要从交接塔回去了。怎样帮她在岔路口认清方向？","changes":{"X":{"title":"陪她沿东边走回去","desc":"陪她走一遍回去的路。下次没有人陪，她得自己认路。"},"Y":{"title":"在路口放指示牌","desc":"让她在路口能看见方向。路况变了，就得换牌子。"}},"routes":{"AX":{"steps":[{"title":"标出两个容易走错的路口","valid":["ac","ca"]},{"title":"带阿禾沿东边去交接塔","valid":["aucd","avcd"]},{"title":"陪阿禾沿东边回码头","valid":["dcua","dcva"]}],"result":"阿禾沿东边回到了码头。她记住了，西边要等新通知。","reviewBenefit":"阿禾认清了回码头的路，方舟完成了交接。"},"AY":{"steps":[{"title":"标出两个容易走错的路口","valid":["ac","ca"]},{"title":"带阿禾沿东边去交接塔","valid":["aucd","avcd"]},{"title":"在码头到交接塔的路上放指示牌","valid":["ade"]}],"result":"阿禾看懂了路牌，知道从码头往返交接塔都走东边，西边得等新通知。","reviewBenefit":"阿禾能看懂回码头的路牌，方舟完成了交接。"},"BX":{"steps":[{"title":"找出仍然有效的两条消息","valid":["bc","cb"]},{"title":"带阿禾沿东边去交接塔","valid":["bucd","bvcd"]},{"title":"陪阿禾沿东边回候船区","valid":["dcub","dcvb"]}],"result":"阿禾沿东边回到了候船区。她记住了，西边要等新通知。","reviewBenefit":"阿禾认清了回候船区的路，方舟完成了交接。"},"BY":{"steps":[{"title":"找出仍然有效的两条消息","valid":["bc","cb"]},{"title":"带阿禾沿东边去交接塔","valid":["bucd","bvcd"]},{"title":"在候船区到交接塔的路上放指示牌","valid":["bcf"]}],"result":"阿禾看懂了路牌，知道从候船区往返交接塔都走东边，西边得等新通知。","reviewBenefit":"阿禾能看懂回候船区的路牌，方舟完成了交接。"}},"plainTitle":"教阿禾认路"},"K20":{"clue":"西边能不能走还不清楚，司机只能走东边。仓库怕鲜鱼变质，检查组急着上船复查主灯。","goal":"帮接班的司机排好四班车，再想办法腾出车来，以备临时需要。","question":"去方舟的四班车都走东边。鲜鱼、邮件、查灯用的仪器和检查员各占一班。仓库和检查组都想用第一班车，你先送什么？","plans":{"A":{"title":"先送鲜鱼","desc":"鱼放久了会坏。先把鱼送上船，检查组就得晚一点才能查灯。","feedback":"四班车都排满了。检查组可能还要派人上船帮忙，这些人怎么过去？","reviewProblem":"四班车已排满，临时来帮忙的人可能没车坐。"},"B":{"title":"先送仪器","desc":"仪器先到，检查组能早点准备。鲜鱼得在码头多等一会儿。","feedback":"四班车都排满了。仓库可能还要多送几箱货，怎么运过去？","reviewProblem":"四班车已排满，临时加的货可能运不走。"}},"adjust":"西边还得等通知。只走东边，怎么腾出车来？","changes":{"X":{"title":"再开两班车","desc":"晚些时候还有空档。选两个时间加开两班车，但人和货得多等一会儿。"},"Y":{"title":"让车早点回来","desc":"提前找齐装车、卸车的工具。装卸快了，车就有时间多跑一趟。"}},"routes":{"AX":{"steps":[{"title":"安排人给鱼加冰、测试仪器","valid":["ab","ad","bc","cd"]},{"title":"先送鲜鱼，再排其余三班车","valid":["cpim","cpmi","cmpi"]},{"title":"选两个发车时间加开两班车","valid":["ab","ad","bd"]}],"result":"司机知道四班车都走东边，第一班送鲜鱼。两班加开的车可以接人。","reviewBenefit":"司机先送鲜鱼，再加开两班车接人上船帮忙。"},"AY":{"steps":[{"title":"安排人给鱼加冰、测试仪器","valid":["ab","ad","bc","cd"]},{"title":"先送鲜鱼，再排其余三班车","valid":["cpim","cpmi","cmpi"]},{"title":"选好装车和卸车的工具","valid":["ac","bd","cd","ab"]}],"result":"司机知道四班车都走东边，第一班送鲜鱼。装卸更快，车能早点回来接人。","reviewBenefit":"司机先送鲜鱼，还能提前回来接人上船帮忙。"},"BX":{"steps":[{"title":"安排人给鱼加冰、测试仪器","valid":["ac","bd","cd","ab"]},{"title":"先送仪器，再排其余三班车","valid":["pcim","pcmi","picm"]},{"title":"选两个发车时间加开两班车","valid":["ac","ad","cd"]}],"result":"司机知道四班车都走东边，第一班送仪器。两班加开的车可以运货。","reviewBenefit":"司机先送仪器，再加开两班车运临时增加的货。"},"BY":{"steps":[{"title":"安排人给鱼加冰、测试仪器","valid":["ac","bd","cd","ab"]},{"title":"先送仪器，再排其余三班车","valid":["pcim","pcmi","picm"]},{"title":"选好装车和卸车的工具","valid":["ab","ad","bc","cd"]}],"result":"司机知道四班车都走东边，第一班送仪器。装卸更快，车能早点回来运货。","reviewBenefit":"司机先送仪器，还能提前回来运临时增加的货。"}},"plainTitle":"安排四班车"},"K17":{"clue":"主灯靠左右两块电池供电。开灯时，两边都要有 5 格电，灯才不会闪。","goal":"测一测哪边电量不够，换上备用电池，再试开主灯。","question":"主灯一闪一闪，可能有一块电池电量不够。开灯时，正常的电池能保持 5 格。你想怎么测？","plans":{"A":{"title":"直接在船上测","desc":"左右各接一个电量表。开小灯和开主灯各测一次，看哪边的电量会下降。","feedback":"开小灯时，两边都是 5 格。开主灯时，左边仍是 5 格，右边只有 2 格。","reviewProblem":"开主灯时，右边的电池只有 2 格电。"},"B":{"title":"取下电池再测","desc":"把电池放上测试台。开一盏灯和开两盏灯各测一次，看哪边的电量会下降。","feedback":"开一盏灯时，两边都是 5 格。开两盏灯时，左边仍是 5 格，右边只有 2 格。","reviewProblem":"开两盏测试灯时，右边的电池只有 2 格电。"}},"adjust":"右边也需要 5 格电。你想怎么换电池？","changes":{"X":{"title":"换一块大电池","desc":"换上一块有 5 格电的大电池，留下小电池给其他设备用。"},"Y":{"title":"合用两块小电池","desc":"选两块小电池凑足 5 格电，留下大电池供下次更换。"}},"routes":{"AX":{"result":"在船上找到了问题。右边换成大电池后，方舟的主灯不再闪了。","steps":[{"title":"接好左右两个电量表","valid":["lr","rl"]},{"title":"开小灯和主灯各测一次，找出哪边电量下降","valid":["low.high.R","high.low.R"]},{"title":"换上一块大电池，试开主灯","valid":["5.R"]}],"reviewBenefit":"主灯不再闪了，小电池留作备用。"},"AY":{"result":"在船上找到了问题。右边换成两块小电池后，方舟的主灯不再闪了。","steps":[{"title":"接好左右两个电量表","valid":["lr","rl"]},{"title":"开小灯和主灯各测一次，找出哪边电量下降","valid":["low.high.R","high.low.R"]},{"title":"换上两块小电池，试开主灯","valid":["23.R","32.R","14.R","41.R"]}],"reviewBenefit":"主灯不再闪了，大电池留作备用。"},"BX":{"result":"在测试台上找到了问题。右边换成大电池后，方舟的主灯不再闪了。","steps":[{"title":"把两块电池放到测试台上","valid":["lr","rl"]},{"title":"开一盏灯和两盏灯各测一次，找出哪边电量下降","valid":["low.high.R","high.low.R"]},{"title":"换上一块大电池，试开主灯","valid":["5.R"]}],"reviewBenefit":"主灯不再闪了，小电池留作备用。"},"BY":{"result":"在测试台上找到了问题。右边换成两块小电池后，方舟的主灯不再闪了。","steps":[{"title":"把两块电池放到测试台上","valid":["lr","rl"]},{"title":"开一盏灯和两盏灯各测一次，找出哪边电量下降","valid":["low.high.R","high.low.R"]},{"title":"换上两块小电池，试开主灯","valid":["23.R","32.R","14.R","41.R"]}],"reviewBenefit":"主灯不再闪了，大电池留作备用。"}},"plainTitle":"换主灯电池"},"K42":{"clue":"主灯和电机共用 A、B 两条供电线。灯闪时，电机也忽快忽慢。","goal":"找出并断开有问题的线路，让另一条线给主灯供电。","question":"主灯和电机共用 A、B 两条供电线。灯闪时，电机也忽快忽慢。船上的时钟和设备的时钟不一致。你想先查哪份记录？","plans":{"A":{"title":"查主灯亮度","desc":"在两份记录里找到同一次闪光，对准时间后，看主灯变暗时有没有报警。","feedback":"主灯变暗时，供电系统发出了警报，但没显示是 A 线还是 B 线出了问题。","reviewProblem":"主灯变暗时有警报，但不清楚哪条线出了问题。"},"B":{"title":"查电机转速","desc":"在两份记录里找到同一次启动或停机，对准时间后，看电机加速时有没有报警。","feedback":"电机加速时，供电系统发出了警报，但没显示是 A 线还是 B 线出了问题。","reviewProblem":"电机加速时有警报，但不清楚哪条线出了问题。"}},"adjust":"要断开有问题的线路，让另一条线继续供电。你想怎么判断该断开哪一条？","changes":{"X":{"title":"看仪表读数","desc":"比较报警那一分钟的读数，看哪条线的读数超出了正常范围。"},"Y":{"title":"看值班记录","desc":"每条线都有一盏指示灯。查一查报警时，值班员亲眼看见哪盏灯在闪。"}},"routes":{"AX":{"result":"主灯变暗时，B 线的仪表读数异常。断开 B 线后，主灯不再闪了。","steps":[{"title":"用同一次闪光对准两份记录的时间","valid":["sun","moon"]},{"title":"看主灯变暗时是否报警","valid":["2.sig","sig.2"]},{"title":"对照仪表读数，断开有问题的线路","valid":["meter.B"]}],"reviewBenefit":"断开 B 线后，主灯不再闪了。"},"AY":{"result":"主灯变暗时，值班员看到 B 线的指示灯在闪。断开 B 线后，主灯不再闪了。","steps":[{"title":"用同一次闪光对准两份记录的时间","valid":["sun","moon"]},{"title":"看主灯变暗时是否报警","valid":["2.sig","sig.2"]},{"title":"对照值班记录，断开有问题的线路","valid":["note.B"]}],"reviewBenefit":"断开 B 线后，主灯不再闪了。"},"BX":{"result":"电机加速时，B 线的仪表读数异常。断开 B 线后，主灯不再闪了。","steps":[{"title":"用同一次启动或停机对准时间","valid":["start","stop"]},{"title":"看电机加速时是否报警","valid":["3.sig","sig.3"]},{"title":"对照仪表读数，断开有问题的线路","valid":["meter.B"]}],"reviewBenefit":"断开 B 线后，主灯不再闪了。"},"BY":{"result":"电机加速时，值班员看到 B 线的指示灯在闪。断开 B 线后，主灯不再闪了。","steps":[{"title":"用同一次启动或停机对准时间","valid":["start","stop"]},{"title":"看电机加速时是否报警","valid":["3.sig","sig.3"]},{"title":"对照值班记录，断开有问题的线路","valid":["note.B"]}],"reviewBenefit":"断开 B 线后，主灯不再闪了。"}},"plainTitle":"查找故障线路"},"K66":{"clue":"码头靠传送台把补给箱送上船。台面中间缺了两段，箱子过不去。","goal":"补上两段缺口，调平传送台，让箱子顺利送上船。","question":"箱子要从传送台左边送到右边的方舟上。中间缺了两段，你想用什么补上？","plans":{"A":{"title":"装两节滚筒","desc":"让箱子在一排会转动的滚筒上往前走。两节滚筒要分别调平，坏了能单独换。","feedback":"空箱通过了第一节滚筒，到了第二节却往旁边偏，差点滑下传送台。","reviewProblem":"空箱到了第二节滚筒就往一边偏。"},"B":{"title":"接两段传送带","desc":"让传送带带着箱子往前走。两段要接得一样高，箱子才不会卡住。","feedback":"空箱过了传送带的接头，却在快到出口时往旁边偏，差点滑下传送台。","reviewProblem":"空箱过了传送带的接头，快到出口时偏了。"}},"adjust":"台面已经调平了，但箱子还会跑偏。你想怎么让它走在中间？","changes":{"X":{"title":"加两块挡板","desc":"在箱子两边加挡板，防止箱子滑出去。遇到宽箱子时要把挡板往外挪。"},"Y":{"title":"两箱一起送","desc":"把两箱货放在同一个托盘上。两边一样重就不容易偏，但以后要成对运送。"}},"routes":{"AX":{"result":"两块挡板让箱子不再跑偏，补给又能送上船了。","steps":[{"title":"装好两节滚筒","valid":["lr","rl"]},{"title":"调平滚筒，试送空箱","valid":["roller.level"]},{"title":"把两块挡板往中间移，再试送一次","valid":["guide"]}],"reviewBenefit":"箱子不再跑偏，补给又能送上船了。"},"AY":{"result":"两箱货摆好后，托盘不再跑偏，补给又能送上船了。","steps":[{"title":"装好两节滚筒","valid":["lr","rl"]},{"title":"调平滚筒，试送空箱","valid":["roller.level"]},{"title":"在托盘两边各放一箱，再试送一次","valid":["outer","inner"]}],"reviewBenefit":"托盘不再跑偏，补给又能送上船了。"},"BX":{"result":"两块挡板让箱子不再跑偏，补给又能送上船了。","steps":[{"title":"接好两段传送带","valid":["lr","rl"]},{"title":"调平传送带，试送空箱","valid":["belt.level"]},{"title":"把两块挡板往中间移，再试送一次","valid":["guide"]}],"reviewBenefit":"箱子不再跑偏，补给又能送上船了。"},"BY":{"result":"两箱货摆好后，托盘不再跑偏，补给又能送上船了。","steps":[{"title":"接好两段传送带","valid":["lr","rl"]},{"title":"调平传送带，试送空箱","valid":["belt.level"]},{"title":"在托盘两边各放一箱，再试送一次","valid":["outer","inner"]}],"reviewBenefit":"托盘不再跑偏，补给又能送上船了。"}},"plainTitle":"修好传送台"},"K37":{"clue":"涨潮可能淹了路。东边能走，西边能走的消息可能已经过时了。","goal":"查清哪些消息是涨潮后在现场看到的，告诉接班的人该走哪条路。","question":"18:10 涨潮，原来能走的路可能被淹了。要帮接班的人选路去交接塔，你想怎么核对收到的四条消息？","plans":{"A":{"title":"按时间排消息","desc":"从早到晚排好四条消息，比较涨潮前后大家看到的情况。","feedback":"涨潮后，东边有两条新的现场消息。西边只转发了一条涨潮前的消息，还没人确认现在能不能走。","reviewProblem":"涨潮后，西边只有转发的旧消息。"},"B":{"title":"查消息的来源","desc":"找出哪条消息是转发的，和原消息对照，看谁亲自去过现场。","feedback":"西边的两条消息说的是同一件事，发生在涨潮前。涨潮后，东门岗和货运台都确认东边能走。","reviewProblem":"西边的两条消息其实来自同一份旧记录。"}},"adjust":"东边能走，西边涨潮后能不能走还不清楚。你想在给接班人的路线图上写什么？","changes":{"X":{"title":"写上查看时间","desc":"标出每条路最后一次有人去查看的时间，让接班的人判断消息是否过时。"},"Y":{"title":"写上消息来源","desc":"写清谁确认东边能走，西边还有什么情况需要接班的人去查。"}},"routes":{"AX":{"result":"排好消息后，路线图上写明了最后查看的时间。接班的人知道该走东边了。","steps":[{"title":"按时间先后排好消息","valid":["timeline"]},{"title":"找出两条确认涨潮后东边能走的消息","valid":["ac","ca"]},{"title":"标出两条路最后一次有人查看的时间","valid":["dates"]}],"reviewBenefit":"接班的人知道东边能走，西边还没确认。"},"AY":{"result":"排好消息后，路线图上写明了消息来源。接班的人知道该走东边了。","steps":[{"title":"按时间先后排好消息","valid":["timeline"]},{"title":"找出两条确认涨潮后东边能走的消息","valid":["ac","ca"]},{"title":"在图上标出两条路的消息来源","valid":["proof"]}],"reviewBenefit":"接班的人知道东边能走，西边还没确认。"},"BX":{"result":"找出转发的消息后，路线图上写明了最后查看的时间。接班的人知道该走东边了。","steps":[{"title":"找出原消息和转发消息","valid":["source"]},{"title":"找出两条确认涨潮后东边能走的消息","valid":["ac","ca"]},{"title":"标出两条路最后一次有人查看的时间","valid":["dates"]}],"reviewBenefit":"接班的人知道东边能走，西边还没确认。"},"BY":{"result":"找出转发的消息后，路线图上写明了消息来源。接班的人知道该走东边了。","steps":[{"title":"找出原消息和转发消息","valid":["source"]},{"title":"找出两条确认涨潮后东边能走的消息","valid":["ac","ca"]},{"title":"在图上标出两条路的消息来源","valid":["proof"]}],"reviewBenefit":"接班的人知道东边能走，西边还没确认。"}},"plainTitle":"核对通行消息"},"K08":{"clue":"主灯的电线断了。维修员需要一张图，看看新电线该从哪里绕过去。","goal":"画出新线路，帮维修员把主灯接回电源。","question":"左边是电源，右边是主灯。中间的电线断了，新电线从哪里绕过去？","plans":{"A":{"title":"从上面的窗边绕","desc":"把线画在窗边。这里没有金属反光，但阳光直射。","feedback":"通电后，电流从左往右走。窗边阳光刺眼，维修员看不清电流的方向。","reviewProblem":"窗边阳光太强，维修员看不清电流方向。"},"B":{"title":"沿下面的金属槽绕","desc":"把线画在金属槽里。这里晒不到太阳，但槽里能看到电线的倒影。","feedback":"通电后，电流从左往右走。金属槽反光，维修员看不清电流的方向。","reviewProblem":"金属槽反光，维修员看不清电流方向。"}},"adjust":"怎样让维修员看图就知道电流往哪边走？","changes":{"X":{"title":"画两个箭头","desc":"在线路的左半边和右半边各画一个箭头，都指向主灯。"},"Y":{"title":"标出「入」和「出」","desc":"左边靠近电源，标「入」。右边靠近主灯，标「出」。"}},"routes":{"AX":{"result":"窗边的线路图上有了箭头，维修员能看清电流方向了。","steps":[{"title":"在窗边选好四个接线点","valid":["2132","2133","2131","2122","2123","2121","2112","2113","2111","2332","2333","2331","2322","2323","2321","2312","2313","2311","2232","2233","2231","2222","2223","2221","2212","2213","2211","1132","1133","1131","1122","1123","1121","1112","1113","1111","1332","1333","1331","1322","1323","1321","1312","1313","1311","1232","1233","1231","1222","1223","1221","1212","1213","1211","3132","3133","3131","3122","3123","3121","3112","3113","3111","3332","3333","3331","3322","3323","3321","3312","3313","3311","3232","3233","3231","3222","3223","3221","3212","3213","3211"]},{"title":"选线条和颜色，测试能否通电","valid":["rm","rj","am","aj"]},{"title":"在左右两边画箭头","valid":["14f","14o","13f","13o","24f","24o","23f","23o"]}],"reviewBenefit":"维修员照图接好电线，主灯不再闪了。"},"AY":{"result":"窗边的线路图上有了「入」和「出」的标记，维修员能看清电流方向了。","steps":[{"title":"在窗边选好四个接线点","valid":["2132","2133","2131","2122","2123","2121","2112","2113","2111","2332","2333","2331","2322","2323","2321","2312","2313","2311","2232","2233","2231","2222","2223","2221","2212","2213","2211","1132","1133","1131","1122","1123","1121","1112","1113","1111","1332","1333","1331","1322","1323","1321","1312","1313","1311","1232","1233","1231","1222","1223","1221","1212","1213","1211","3132","3133","3131","3122","3123","3121","3112","3113","3111","3332","3333","3331","3322","3323","3321","3312","3313","3311","3232","3233","3231","3222","3223","3221","3212","3213","3211"]},{"title":"选线条和颜色，测试能否通电","valid":["rm","rj","am","aj"]},{"title":"在左边标「入」，右边标「出」","valid":["14f","14o","13f","13o","24f","24o","23f","23o"]}],"reviewBenefit":"维修员照图接好电线，主灯不再闪了。"},"BX":{"result":"金属槽的线路图上有了箭头，维修员能看清电流方向了。","steps":[{"title":"在金属槽里选好四个接线点","valid":["2132","2133","2131","2122","2123","2121","2112","2113","2111","2332","2333","2331","2322","2323","2321","2312","2313","2311","2232","2233","2231","2222","2223","2221","2212","2213","2211","1132","1133","1131","1122","1123","1121","1112","1113","1111","1332","1333","1331","1322","1323","1321","1312","1313","1311","1232","1233","1231","1222","1223","1221","1212","1213","1211","3132","3133","3131","3122","3123","3121","3112","3113","3111","3332","3333","3331","3322","3323","3321","3312","3313","3311","3232","3233","3231","3222","3223","3221","3212","3213","3211"]},{"title":"选线条和颜色，测试能否通电","valid":["rm","rj","am","aj"]},{"title":"在左右两边画箭头","valid":["14f","14o","13f","13o","24f","24o","23f","23o"]}],"reviewBenefit":"维修员照图接好电线，主灯不再闪了。"},"BY":{"result":"金属槽的线路图上有了「入」和「出」的标记，维修员能看清电流方向了。","steps":[{"title":"在金属槽里选好四个接线点","valid":["2132","2133","2131","2122","2123","2121","2112","2113","2111","2332","2333","2331","2322","2323","2321","2312","2313","2311","2232","2233","2231","2222","2223","2221","2212","2213","2211","1132","1133","1131","1122","1123","1121","1112","1113","1111","1332","1333","1331","1322","1323","1321","1312","1313","1311","1232","1233","1231","1222","1223","1221","1212","1213","1211","3132","3133","3131","3122","3123","3121","3112","3113","3111","3332","3333","3331","3322","3323","3321","3312","3313","3311","3232","3233","3231","3222","3223","3221","3212","3213","3211"]},{"title":"选线条和颜色，测试能否通电","valid":["rm","rj","am","aj"]},{"title":"在左边标「入」，右边标「出」","valid":["14f","14o","13f","13o","24f","24o","23f","23o"]}],"reviewBenefit":"维修员照图接好电线，主灯不再闪了。"}},"plainTitle":"画出供电线路"},"K72":{"clue":"东边能走，西边还不知道能不能走。接班的人需要一张指路图。","goal":"在图上标清东、西两条路的情况，给接班的人指路。","question":"从码头到交接塔，东边的路可以走，西边还不知道能不能走。你想怎么画这张指路图？","plans":{"A":{"title":"画两条路线","desc":"在图上画出两条路，每条路上放一块路牌。","feedback":"接班的人顺着图找到了东边的路。图一缩小，两块路牌上的标记就看不清了。","reviewProblem":"图缩小后，两块路牌的标记看不清了。"},"B":{"title":"把两块路牌并排放","desc":"把东、西两边的路牌放在一起，方便对照。","feedback":"接班的人在近处能分清两块路牌。退后几步，两块牌就很难分辨了。","reviewProblem":"站远了看，两块牌几乎一样。"}},"adjust":"把哪块路牌画得更显眼？","changes":{"X":{"title":"突出「东边能走」","desc":"把东边的路牌画得更醒目，方便大家找路。"},"Y":{"title":"突出「西边先别走」","desc":"把西边的路牌画得更醒目，提醒大家等消息。"}},"routes":{"AX":{"result":"路线图上，东边的「能走」更显眼了。","steps":[{"title":"在两条路上各放一块路牌","valid":["23","21","22","13","11","12","33","31","32"]},{"title":"标明东边能走、西边先别走","valid":["ph","pq","ch","cq"]},{"title":"让东边的路牌更显眼","valid":["t1","t2","b1","b2","s1","s2"]}],"reviewBenefit":"接班的人知道要沿东边的路去交接塔了。"},"AY":{"result":"路线图上，西边的「先别走」更显眼了。","steps":[{"title":"在两条路上各放一块路牌","valid":["23","21","22","13","11","12","33","31","32"]},{"title":"标明东边能走、西边先别走","valid":["ph","pq","ch","cq"]},{"title":"让西边的路牌更显眼","valid":["t1","t2","b1","b2","s1","s2"]}],"reviewBenefit":"接班的人知道要沿东边的路去交接塔了。"},"BX":{"result":"并排的两块路牌上，东边的「能走」更显眼了。","steps":[{"title":"在左右两栏各放一块路牌","valid":["23","21","22","13","11","12","33","31","32"]},{"title":"标明东边能走、西边先别走","valid":["ph","pq","ch","cq"]},{"title":"让东边的路牌更显眼","valid":["t1","t2","b1","b2","s1","s2"]}],"reviewBenefit":"接班的人知道要沿东边的路去交接塔了。"},"BY":{"result":"并排的两块路牌上，西边的「先别走」更显眼了。","steps":[{"title":"在左右两栏各放一块路牌","valid":["23","21","22","13","11","12","33","31","32"]},{"title":"标明东边能走、西边先别走","valid":["ph","pq","ch","cq"]},{"title":"让西边的路牌更显眼","valid":["t1","t2","b1","b2","s1","s2"]}],"reviewBenefit":"接班的人知道要沿东边的路去交接塔了。"}},"plainTitle":"画通道指示图"},"K31":{"clue":"维修员要查主灯两条供电线的电压。检查单里混进了旧单和重复的单子。","goal":"整理检查单，方便维修员逐项检查，恢复主灯供电。","question":"两条供电线叫甲线和乙线。每条线各有一张核对单用来查电压，一张登记单用来记结果。去掉多余的单子后，四张单子怎么排？","plans":{"A":{"title":"查完一条再查另一条","desc":"同一条线的两张单子放一起。查完、记好，再换另一条线。","feedback":"单子已经按线路分好了。接班的人还是看不出上一条线查完了没有。","reviewProblem":"接班的人看不出上一条线查完没有。"},"B":{"title":"先核对两条线，再登记","desc":"先放两张核对单，再放两张登记单。两条线都查完，再一起记录。","feedback":"两张核对单都排在前面。接班的人担心登记时把甲、乙两条线的电压抄反。","reviewProblem":"接班的人担心把两条线的电压抄反。"}},"adjust":"接班的人要核对每条线的检查情况。你想留下什么记录？","changes":{"X":{"title":"贴上确认条","desc":"给每张登记单贴一张纸条，写明哪条线已经查完。"},"Y":{"title":"附上电压单","desc":"仪表会打印电压读数。把打印出来的电压单附在对应的核对单上。"}},"routes":{"AX":{"result":"单子按线路排好了，两张登记单上都贴了确认条。","steps":[{"title":"移走旧单和重复的单子","valid":["25","52"]},{"title":"按线路排好四张单子","valid":["1234","3412"]},{"title":"在两张登记单上贴好确认条","valid":["ab","ba"]}],"reviewBenefit":"维修员按顺序查完两条线，恢复了主灯供电。"},"AY":{"result":"单子按线路排好了，两张核对单上都附了电压单。","steps":[{"title":"移走旧单和重复的单子","valid":["25","52"]},{"title":"按线路排好四张单子","valid":["1234","3412"]},{"title":"在两张核对单上附好电压单","valid":["ab","ba"]}],"reviewBenefit":"维修员按顺序查完两条线，恢复了主灯供电。"},"BX":{"result":"两张核对单排在前面，后面的两张登记单都贴了确认条。","steps":[{"title":"移走旧单和重复的单子","valid":["25","52"]},{"title":"先放两张核对单，再放登记单","valid":["1324","1342","3124","3142"]},{"title":"在两张登记单上贴好确认条","valid":["ab","ba"]}],"reviewBenefit":"维修员按顺序查完两条线，恢复了主灯供电。"},"BY":{"result":"两张核对单排在前面，每张都附了对应的电压单。","steps":[{"title":"移走旧单和重复的单子","valid":["25","52"]},{"title":"先放两张核对单，再放登记单","valid":["1324","1342","3124","3142"]},{"title":"在两张核对单上附好电压单","valid":["ab","ba"]}],"reviewBenefit":"维修员按顺序查完两条线，恢复了主灯供电。"}},"plainTitle":"整理检查单"},"K14":{"clue":"甲、乙两组在船上等物资。码头有六箱，只有检查完的才能送上船。","goal":"把没查完的箱子放到一边，再把能送的分给两组，记清每箱送给谁。","question":"六箱物资里，四箱已查完，可以送上船。甲组要三箱，可以分批收。乙组有一箱就能开工，有两箱能多做些。你想怎么分？","plans":{"A":{"title":"甲组三箱，乙组一箱","desc":"甲组这次就能收齐，乙组先用一箱。","feedback":"甲组的三箱要分几趟搬。搬运员担心来回几趟后，记不清哪箱送给谁。","reviewProblem":"分几趟搬，容易忘记哪箱送给谁。"},"B":{"title":"两组各分两箱","desc":"乙组能多做些。甲组先收两箱，等检查完了再补一箱。","feedback":"两组各有两箱，看起来差不多。搬运员担心把两组的箱子送反。","reviewProblem":"两批货数量一样，容易送错。"}},"adjust":"怎样让搬运员知道每箱送给谁？","changes":{"X":{"title":"给每个箱子盖章","desc":"盖上甲组或乙组的章，单看箱子就知道送给谁。"},"Y":{"title":"给每组一张清单","desc":"把同一组的箱号列在一起，送货时按清单核对。"}},"routes":{"AX":{"result":"四个箱子都盖了章，搬运员一看就知道送给哪一组。","steps":[{"title":"挑出还没检查完的两箱","valid":["26","62"]},{"title":"给甲组三箱，给乙组一箱","valid":["1112","1121","1211","2111"]},{"title":"按收货组给四个箱子盖章","valid":["ab","ba"]}],"reviewBenefit":"甲组收到三箱，乙组收到一箱。方舟能继续装货了。"},"AY":{"result":"两组各有一张清单，搬运员照着清单核对了箱号。","steps":[{"title":"挑出还没检查完的两箱","valid":["26","62"]},{"title":"给甲组三箱，给乙组一箱","valid":["1112","1121","1211","2111"]},{"title":"给每组附一张写有箱号的清单","valid":["ab","ba"]}],"reviewBenefit":"甲组收到三箱，乙组收到一箱。方舟能继续装货了。"},"BX":{"result":"四个箱子都盖了章，搬运员一看就知道送给哪一组。","steps":[{"title":"挑出还没检查完的两箱","valid":["26","62"]},{"title":"给甲、乙两组各分两箱","valid":["1212","1122","1221","2121","2211","2112"]},{"title":"按收货组给四个箱子盖章","valid":["ab","ba"]}],"reviewBenefit":"甲组和乙组各收到两箱。方舟能继续装货了。"},"BY":{"result":"两组各有一张清单，搬运员照着清单核对了箱号。","steps":[{"title":"挑出还没检查完的两箱","valid":["26","62"]},{"title":"给甲、乙两组各分两箱","valid":["1212","1122","1221","2121","2211","2112"]},{"title":"给每组附一张写有箱号的清单","valid":["ab","ba"]}],"reviewBenefit":"甲组和乙组各收到两箱。方舟能继续装货了。"}},"plainTitle":"分配补给箱"}},"times":{"task":360,"review":240,"reflection":480}}, fieldMode=false, key="", role="", navigating=false;
+const c = {"example":{"workSummaries":{"K17":"检查设备，换零件再试","K42":"对照记录，查找原因","K08":"设计线路，画出接线方法","K31":"分类整理，方便接班核对","K25":"示范分货，教新人核对","K53":"和别组商量借人或借车","K14":"核对检查结果，分拣货物","K66":"装好零件，边试边调","K37":"比较消息，核实路况","K72":"设计标记，让人看懂路线","K49":"陪新人走一遍，帮她记路","K20":"商量先送什么，安排车次"},"workActivities":{"K17":"检查设备哪里出了问题，换上合适的零件再试一次。","K42":"对照两份记录，找出设备出问题的原因。","K08":"设计线路的走向，用颜色和标记让人看懂怎么接线。","K31":"把单据分好类、排好顺序，方便同事核对。","K25":"教新同事对照清单，按箱号分货。","K53":"和另一组商量谁来帮忙、什么时候搬货。","K14":"查清哪些箱子已经检查过，分好货并标明发给谁。","K66":"装好设备的零件，边试边调，让货物送得更稳。","K37":"对照几条说法不同的消息，查清哪条路能走。","K72":"设计路牌的位置和标记，让人一眼看懂哪条路能走。","K49":"带新人走一遍路线，帮她记住下次怎么走。","K20":"两组都要用车，商量先送什么、怎么送。"},"everydayWork":{"K17":"检查一台开不了机的电脑，换个电源再试一次。","K42":"电脑总是死机，查查每次死机时都在运行哪些软件。","K08":"给展台画接线图，用不同颜色标出每条线。","K31":"按日期和设备编号整理维修单，方便同事查找。","K25":"教新同事对照订单，找出包裹里装错的商品。","K53":"同时办两场活动，和另一组商量怎么分配人手和推车。","K14":"按检查结果分拣快件，标明哪些能发走、哪些要留下。","K66":"调好包装机的滚轮，用几个纸箱试试还会不会卡住。","K37":"对照施工通知和现场照片，确认哪条路还能通行。","K72":"给校园开放日画路线图，标出各个入口和转弯处。","K49":"带新同事熟悉楼层，帮她记住去各个科室的路。","K20":"两家店都在等货，和店员商量送货的顺序和时间。"},"activityTags":{"K17":"R","K42":"I","K08":"A","K31":"C","K25":"S","K53":"E","K14":"C","K66":"R","K37":"I","K72":"A","K49":"S","K20":"E"},"ratings":["4","5","3","3","4","2","2","4","4","3","4","3","3","3","3","1","5","4","5","2","1","4","4","4","4","5","3","2","3","5"],"scores":[13,14,9,8,15,13]},"roster":{"version":"P9-crew-1","groups":[{"title":"出发前检查主灯","note":"下一趟出发前，要让灯亮起来，也要让甲板上的人看懂信号。","items":[{"id":0,"code":"R","ref":"K17","title":"拆下电量不足的电池，装上备用电池"},{"id":1,"code":"I","ref":"K42","title":"对照亮度和报警记录，找出故障线路"},{"id":2,"code":"A","ref":"K08","title":"画一张线路图，用颜色分清两条线"},{"id":3,"code":"C","ref":"K31","title":"整理检查单，找出重复和漏查的项目"},{"id":4,"code":"S","ref":"L","title":"教阿禾发信号，陪她练到能独立操作"},{"id":5,"code":"E","ref":"R","title":"和两名船员商量谁先值班、谁接班"}]},{"title":"在码头装货","note":"第二批货到了。你和同伴要让箱子按时送到船上。","items":[{"id":6,"code":"S","ref":"K25","title":"带阿禾练习核对箱号，帮她找出看错的数字"},{"id":7,"code":"E","ref":"K53","title":"和隔壁队商量，借人或借车来搬货"},{"id":8,"code":"C","ref":"K14","title":"按收货组分好补给箱，逐箱核对去向"},{"id":9,"code":"R","ref":"K66","title":"装好传送台的滚筒，调到箱子能直着走"},{"id":10,"code":"I","ref":"L","title":"比较几次运货的用时，找出哪里最耽误时间"},{"id":11,"code":"A","ref":"R","title":"设计一块指路牌，用图案标出卸货区"}]},{"title":"给下一班人指路","note":"两条通道的情况又变了，接班的人需要知道该走哪边。","items":[{"id":12,"code":"I","ref":"K37","title":"追查两条消息的来源，弄清哪条路还能走"},{"id":13,"code":"A","ref":"K72","title":"画出两条通道，把能走的路线画得更醒目"},{"id":14,"code":"S","ref":"K49","title":"陪阿禾看图走一遍，教她自己找路"},{"id":15,"code":"E","ref":"K20","title":"和各队商量四班车分别先送谁、送什么"},{"id":16,"code":"R","ref":"L","title":"在路口固定照明灯，接好线试亮"},{"id":17,"code":"C","ref":"R","title":"按时间整理通行记录，标出已过期的消息"}]},{"title":"在新港口接水","note":"方舟靠岸后要补充淡水。几个船队都在等着用水。","items":[{"id":18,"code":"C","ref":"-","title":"核对各舱的水桶编号，登记装水量"},{"id":19,"code":"R","ref":"-","title":"接上水管，换掉漏水的垫圈"},{"id":20,"code":"E","ref":"-","title":"和其他船队商量各自取水的时间"},{"id":21,"code":"A","ref":"-","title":"给饮用水和清洗用水设计两套图标"},{"id":22,"code":"I","ref":"-","title":"分段测量水流，找出水越来越小的原因"},{"id":23,"code":"S","ref":"-","title":"教新船员清洗水桶，帮他纠正漏掉的步骤"}]},{"title":"带访客参观方舟","note":"港口的学生要来参观。你和同伴一起准备开放日。","items":[{"id":24,"code":"A","ref":"-","title":"画一张展示方舟生活的海报"},{"id":25,"code":"C","ref":"-","title":"对照报名表核对人数，分组整理名单"},{"id":26,"code":"S","ref":"-","title":"陪第一次上船的学生练习穿好救生衣"},{"id":27,"code":"I","ref":"-","title":"比较几次试走记录，找出队伍容易堵住的原因"},{"id":28,"code":"E","ref":"-","title":"说服船员开放一个工作区，商量参观时间"},{"id":29,"code":"R","ref":"-","title":"组装参观用的展示架，拧紧松动的螺丝"}]}]},"docs":{"items":["制作厨房橱柜","研发一种新药","写书或创作戏剧剧本","帮助他人处理个人生活或情绪方面的困扰","管理一家大型公司的一个部门","在大型网络中的多台计算机上安装软件","维修家用电器","研究减少水污染的方法","作曲或编曲","为他人提供职业指导","自己创业","使用计算器进行计算","组装电子零件","做化学实验","为电影制作特效","为他人进行康复治疗","就商业合同进行谈判","记录货物的收发情况","驾驶货车把包裹送到办公场所和住家","用显微镜检查血液样本","为戏剧演出绘制舞台布景","在非营利机构做志愿服务","推广一个新系列的服装","用手持式电脑盘点物资","在发货前检验零部件的质量","研究更准确地预报天气的方法","为电影或电视节目写剧本","给高中生上课","在百货商店销售商品","为单位的邮件盖戳、分类并分发"],"choices":["非常不喜欢","不喜欢","不确定","喜欢","非常喜欢"]},"source":"SYNTHETIC","tasks":[{"event_id":"power","place":"供能舱","title":"修好主灯","shared_goal":"方舟的主灯一直闪。选一种办法让灯稳定亮起来，船员才能看清航道。","departure":"主灯又亮了。码头还有一批补给要送上船。","time":"05:40","initial_state":"UNSTABLE","initial_budget":1,"view_cost":0,"commit_cost":1,"one_committed_activity":true,"finish_rule":"完成、提前结束本段或本段到时进入下一段，第三段结束后先分工，再统一回看。","options":[{"activity_id":"K17","station":"电池台","title":"换主灯电池","clue":"主灯靠左右两块电池供电。开灯时，两边都要有 5 格电，灯才不会闪。","goal_contribution":"测一测哪边电量不够，换上备用电池，再试开主灯。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"power_K17","cost":1,"outcome_text":"方舟的主灯稳定亮起来了。","branch_source":0},{"activity_id":"K42","station":"监测仪","title":"查找故障线路","clue":"主灯和电机共用 A、B 两条供电线。灯闪时，电机也忽快忽慢。","goal_contribution":"找出并断开有问题的线路，让另一条线给主灯供电。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"power_K42","cost":1,"outcome_text":"方舟的主灯稳定亮起来了。","branch_source":0},{"activity_id":"K08","station":"画线台","title":"画出供电线路","clue":"主灯的电线断了。维修员需要一张图，看看新电线该从哪里绕过去。","goal_contribution":"画出新线路，帮维修员把主灯接回电源。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"power_K08","cost":1,"outcome_text":"方舟的主灯稳定亮起来了。","branch_source":1},{"activity_id":"K31","station":"检查台","title":"整理检查单","clue":"维修员要查主灯两条供电线的电压。检查单里混进了旧单和重复的单子。","goal_contribution":"整理检查单，方便维修员逐项检查，恢复主灯供电。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"power_K31","cost":1,"outcome_text":"方舟的主灯稳定亮起来了。","branch_source":1}]},{"event_id":"supply","place":"物资码头","title":"把补给送上船","shared_goal":"码头人手不够，箱子还没搬完。选一种办法，帮船员把补给送上方舟。","departure":"补给能继续装船了。刚涨过潮，接班的人还不知道该走哪条路。","time":"12:15","initial_state":"DELAYED","initial_budget":1,"view_cost":0,"commit_cost":1,"one_committed_activity":true,"finish_rule":"完成、提前结束本段或本段到时进入下一段，第三段结束后先分工，再统一回看。","options":[{"activity_id":"K25","station":"阿禾","title":"教阿禾核对箱号","clue":"新来的阿禾负责给方舟发货。几只箱子的编号很像，她怕发错。","goal_contribution":"教阿禾对照发货清单分货。箱号对得上就送上船，对不上就留下。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"supply_K25","cost":1,"outcome_text":"补给可以继续装船了。","branch_source":2},{"activity_id":"K53","station":"通讯台","title":"借人或借车搬货","clue":"码头人手不够，货还没装上方舟。隔壁船舱的负责人林舟能派人帮忙，也能借车。","goal_contribution":"跟林舟商量借人还是借车、借多长时间，再安排人帮他做完手头的活。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"supply_K53","cost":1,"outcome_text":"补给可以继续装船了。","branch_source":2},{"activity_id":"K14","station":"物资架","title":"分配补给箱","clue":"甲、乙两组在船上等物资。码头有六箱，只有检查完的才能送上船。","goal_contribution":"把没查完的箱子放到一边，再把能送的分给两组，记清每箱送给谁。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"supply_K14","cost":1,"outcome_text":"补给可以继续装船了。","branch_source":1},{"activity_id":"K66","station":"传送台","title":"修好传送台","clue":"码头靠传送台把补给箱送上船。台面中间缺了两段，箱子过不去。","goal_contribution":"补上两段缺口，调平传送台，让箱子顺利送上船。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"supply_K66","cost":1,"outcome_text":"补给可以继续装船了。","branch_source":0}]},{"event_id":"handover","place":"交接塔","title":"告诉大家怎么走","shared_goal":"刚涨过潮，西边的路可能被水淹了。帮接班的人弄清该走哪条路。","departure":"接班的人知道怎么走了，方舟可以准备出港。","time":"18:20","initial_state":"CONFLICT","initial_budget":1,"view_cost":0,"commit_cost":1,"one_committed_activity":true,"finish_rule":"完成、提前结束本段或本段到时进入下一段，第三段结束后先分工，再统一回看。","options":[{"activity_id":"K37","station":"记录台","title":"核对通行消息","clue":"涨潮可能淹了路。东边能走，西边能走的消息可能已经过时了。","goal_contribution":"查清哪些消息是涨潮后在现场看到的，告诉接班的人该走哪条路。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"handover_K37","cost":1,"outcome_text":"接班的人知道东边能走，西边还要再确认。","branch_source":0},{"activity_id":"K72","station":"绘图台","title":"画通道指示图","clue":"东边能走，西边还不知道能不能走。接班的人需要一张指路图。","goal_contribution":"在图上标清东、西两条路的情况，给接班的人指路。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"handover_K72","cost":1,"outcome_text":"接班的人知道东边能走，西边还要再确认。","branch_source":1},{"activity_id":"K49","station":"阿禾","title":"教阿禾认路","clue":"阿禾要去交接塔接班。有人还在转发旧通知，她弄不清该走哪条路。","goal_contribution":"东边能走，西边要等新通知。帮阿禾认清去交接塔和回来时的路。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"handover_K49","cost":1,"outcome_text":"接班的人知道东边能走，西边还要再确认。","branch_source":2},{"activity_id":"K20","station":"调度桌","title":"安排四班车","clue":"西边能不能走还不清楚，司机只能走东边。仓库怕鲜鱼变质，检查组急着上船复查主灯。","goal_contribution":"帮接班的司机排好四班车，再想办法腾出车来，以备临时需要。","process_key_points":["选择做法","看看出了什么问题","调整做法并查看结果"],"outcome_id":"handover_K20","cost":1,"outcome_text":"接班的人知道东边能走，西边还要再确认。","branch_source":2}]}],"relay":[{"prompt":"码头要开工了。阿禾第一次值班，两盏信号灯还没人管。你想接哪件事？","L":{"code":"S","title":"教阿禾发信号","brief":"给她示范一次，再帮她纠正顺序。","steps":[{"title":"示范开工信号","instruction":"船员得先看清脚下。把照亮甲板的白灯放到第一步。","tiles":["绿灯 · 开始搬货","白灯 · 照亮甲板","红灯 · 暂停"],"correct":"b","hint":"先照亮甲板，别急着搬货。"},{"title":"帮阿禾改正第二步","instruction":"阿禾把第二步摆成了红灯。换掉它，让码头知道可以搬货了。","tiles":["绿灯 · 开始搬货","白灯 · 照亮甲板","红灯 · 暂停"],"correct":"a","hint":"红灯让人停下，白灯只负责照明。"}],"result":"阿禾自己按先白后绿的顺序发了信号，搬运员开始上船。","focus":"示范顺序，再针对新人的错误给提示","example":"带新同事练习开店流程，看他哪里容易弄错。"},"R":{"code":"E","title":"安排两人值班","brief":"按到岗时间分工，让两边都有人照应。","steps":[{"title":"排开工前的班","instruction":"先派一名已到船上的人开白灯。阿禾还在码头，林舟在船上，司机要留在车里。","tiles":["阿禾 · 在码头","司机 · 在车里","林舟 · 在船上"],"correct":"c","hint":"找已经在船上的人。"},{"title":"安排码头的接应","instruction":"白灯亮了。让码头上空着的人发绿灯，林舟继续照明，司机留在车上。","tiles":["阿禾 · 在码头","司机 · 在车里","林舟 · 在船上"],"correct":"a","hint":"别让负责照明的人离岗。"}],"result":"林舟负责照明，阿禾在码头发出绿灯信号，两处都有了人手。","focus":"根据人手和时间安排谁先上岗、谁来接应","example":"给活动现场的志愿者分配入口和接待岗位。"}},{"prompt":"货已经上船。下一批搬运员要从码头走到船舱，路上有个岔口。你想帮哪一边？","L":{"code":"I","title":"查出哪里最费时间","brief":"对照两趟用时，找到让人停下来的地方。","steps":[{"title":"找出慢下来的那段路","instruction":"上次和这次走的是同一条路。找出这次多花了时间的那段。","tiles":["码头　2 → 2 分","岔口　1 → 5 分","船舱　3 → 3 分"],"correct":"b","hint":"箭头前是上次，箭头后是这次。哪段变久了？"},{"title":"查明耽搁的原因","instruction":"记录显示大家在岔口停了 4 分钟。把当时发生在岔口的事贴到时间线上。","tiles":["码头 · 清点货物","船舱 · 腾出地方","岔口 · 停下问路"],"correct":"c","hint":"查看记录中的地点。"}],"result":"查到搬运员在岔口停下来问路。下一班派人在那里带路。","focus":"比较两次记录，找出变化并核对原因","example":"对照两天的排队记录，查明哪里耽搁了时间。"},"R":{"code":"A","title":"做一块指路牌","brief":"用图形和方向把去船舱的路画清楚。","steps":[{"title":"选路牌的图案","instruction":"左边是休息室，右边是放货的船舱。用一个图案告诉大家这块牌是给搬货的人看的。","tiles":["箱子","椅子","餐具"],"correct":"a","hint":"找能代表货物的图案。"},{"title":"补上方向","instruction":"船舱在岔口右边。把箭头摆到箱子旁边，指向船舱。","tiles":["向左","直行","向右"],"correct":"c","hint":"站在岔口面向路牌，船舱在右手边。"}],"result":"箱子和向右的箭头出现在岔口，搬运员不用停下来问路了。","focus":"把用途和方向变成一眼能看懂的图形","example":"给展览入口设计只靠图标就能看懂的指路牌。"}},{"prompt":"接班的人已经知道走东边。天快黑了，路口要装灯，值班室也要留一份最新记录。你想接哪件事？","L":{"code":"R","title":"装好路口的灯","brief":"把灯固定到东边，再接上合适的电源线。","steps":[{"title":"固定灯座","instruction":"从值班室往外看，右手边是东边。把灯座装到东边的立柱上。","tiles":["西边立柱","值班室","东边立柱"],"correct":"c","hint":"灯要照亮能通行的东边。"},{"title":"接上电源线","instruction":"灯座上的接口是三角形。找出形状相同的插头，接上后试灯。","tiles":["圆形插头","三角形插头","方形插头"],"correct":"b","hint":"看灯座上的形状，选一样的。"}],"result":"东边的路灯亮了。下一班人天黑后也能找到入口。","focus":"选好安装位置，再配对零件把设备接通","example":"在活动场地安好照明灯，接线后试亮。"},"R":{"code":"C","title":"更新通行记录","brief":"找出最新通知，把两边的状态写清楚。","steps":[{"title":"留下最新通知","instruction":"值班室只保留今天最后一次核实的记录。把时间最晚的通知归到今天的值班表。","tiles":["今天 17:50","今天 18:20","昨天 19:00"],"correct":"b","hint":"看清日期，再比较时间。"},{"title":"填好通行状态","instruction":"18:20 的记录只确认东边能走，西边还没人确认。把对应的标记放进值班表。","tiles":["东边能走，西边未确认","两边都能走","西边能走，东边未确认"],"correct":"a","hint":"不能把没确认的路写成能走。"}],"result":"值班表保留了 18:20 的消息，接班的人不会再把旧通知当成最新安排。","focus":"按时间筛选记录，区分已确认和未确认的信息","example":"核对几份排班表，把最新安排登记给下一班。"}}],"labs":{"K25":{"clue":"新来的阿禾负责给方舟发货。几只箱子的编号很像，她怕发错。","goal":"教阿禾对照发货清单分货。箱号对得上就送上船，对不上就留下。","question":"阿禾问：“有的箱号只差一位，我怕看错。能教教我吗？”你先用哪箱货做示范？","plans":{"A":{"title":"先看箱号相符的箱子","desc":"把箱子标签和发货清单放在一起，教她认出能发走的货，再看容易出错的地方。","feedback":"阿禾知道该核对哪些信息了，但怕一忙起来就看错箱号的最后一位。","reviewProblem":"阿禾担心忙起来会看错箱号的最后一位。"},"B":{"title":"先看箱号不符的箱子","desc":"先找出标签和清单哪里不同，解释为什么要留下这箱货，再看能发走的货。","feedback":"阿禾看出了差别，却怕发错货，想把号码相似的箱子都留下。","reviewProblem":"阿禾怕发错货，想把号码相似的箱子都留下。"}},"adjust":"下一批货要由阿禾自己分。怎么帮她看清号码的差别？","changes":{"X":{"title":"标出容易看错的数字","desc":"把容易看错的数字标在纸条上，留给她对照。换了号码就得重新标。"},"Y":{"title":"陪她再分一次","desc":"让她先分三箱，再一起检查哪箱分错了。下一批她得自己分。"}},"routes":{"AX":{"steps":[{"title":"找出标签和清单都有的两项信息","valid":["ac","ca"]},{"title":"示范按箱号分货","valid":["adf"]},{"title":"标出两串号码中不同的两位","valid":["bd","db"]}],"result":"阿禾照着纸条分清了相似的箱号，下一批货可以上船了。","reviewBenefit":"阿禾照着纸条核对箱号，货能送上方舟了。"},"AY":{"steps":[{"title":"找出标签和清单都有的两项信息","valid":["ac","ca"]},{"title":"示范按箱号分货","valid":["adf"]},{"title":"检查阿禾有没有分错货","valid":["adf"]}],"result":"阿禾改正了分错的箱子，接着给船上发货。","reviewBenefit":"阿禾改正了分货时的错误，继续给方舟发货。"},"BX":{"steps":[{"title":"找出标签和清单对不上的两项","valid":["bc","cb"]},{"title":"示范按箱号分货","valid":["bce"]},{"title":"标出两串号码中不同的两位","valid":["ac","ca"]}],"result":"阿禾对照纸条，分清了哪些箱子可以送上船。","reviewBenefit":"阿禾认出了号码相符的箱子，货能送上方舟了。"},"BY":{"steps":[{"title":"找出标签和清单对不上的两项","valid":["bc","cb"]},{"title":"示范按箱号分货","valid":["bce"]},{"title":"检查阿禾有没有分错货","valid":["bce"]}],"result":"阿禾重新核对了留下的箱子，把号码相符的货送上了船。","reviewBenefit":"阿禾把号码相符的箱子送上了方舟。"}},"plainTitle":"教阿禾核对箱号"},"K53":{"clue":"码头人手不够，货还没装上方舟。隔壁船舱的负责人林舟能派人帮忙，也能借车。","goal":"跟林舟商量借人还是借车、借多长时间，再安排人帮他做完手头的活。","question":"码头还需要半小时搬货，林舟那边也有活要干。你想借人还是借车？","plans":{"A":{"title":"请人来搬货","desc":"借几个人来搬货。作为交换，码头要派人帮林舟清点和登记货物。","feedback":"林舟愿意派人来，但上次人回来晚了，大家等了很久才开始清点。","reviewProblem":"林舟担心人回来晚了，耽误清点货物。"},"B":{"title":"借一辆平板车","desc":"借辆平板车，一次能多搬几箱。作为交换，码头要派人洗车、保养车。","feedback":"上次车停得太远，林舟找了很久。这次他希望下班前把车送回装车台。","reviewProblem":"林舟担心下班前收不到借出的车。"}},"adjust":"林舟怕耽误下一班的工作。怎么保证人或车能按时回去？","changes":{"X":{"title":"排好还车或送人回去的时间","desc":"腾出两个时段，先把人或车送回去，再点名或验车。码头要调整排班。"},"Y":{"title":"请别组的人来帮忙","desc":"请别组派人接班或帮忙还车。码头不用改排班，但别组得腾出人手。"}},"routes":{"AX":{"steps":[{"title":"选两个时段请人来搬货","valid":["ab","ad","bd"]},{"title":"安排人手帮林舟清点和登记","valid":["ab","ad","bc","cd"]},{"title":"约好人员返回和点名的时间","valid":["ac","ad","cd"]}],"result":"林舟确认了点名时间，派人来码头帮忙把货搬上船。","reviewBenefit":"林舟派人到码头帮忙，方舟能继续装货了。"},"AY":{"steps":[{"title":"选两个时段请人来搬货","valid":["ab","ad","bd"]},{"title":"安排人手帮林舟清点和登记","valid":["ab","ad","bc","cd"]},{"title":"安排人接应和替班","valid":["ab","ad","bc","cd"]}],"result":"接应和替班的人都有了，林舟派人来码头搬货。","reviewBenefit":"有人接班，林舟能派人帮方舟装货。"},"BX":{"steps":[{"title":"选两个时段借车搬货","valid":["ac","ad","cd"]},{"title":"安排人手清洗和保养车子","valid":["ac","bd","cd","ab"]},{"title":"约好还车和验车的时间","valid":["ab","ad","bd"]}],"result":"双方约好了还车和验车时间。林舟借出了车，码头继续装货。","reviewBenefit":"林舟借出了平板车，码头能继续给方舟装货。"},"BY":{"steps":[{"title":"选两个时段借车搬货","valid":["ac","ad","cd"]},{"title":"安排人手清洗和保养车子","valid":["ac","bd","cd","ab"]},{"title":"安排人送车和接车","valid":["ac","bd","cd","ab"]}],"result":"送车和接车的人都安排好了，林舟借出了平板车。","reviewBenefit":"码头借到了平板车，能多运几箱货上船。"}},"plainTitle":"借人或借车搬货"},"K49":{"clue":"阿禾要去交接塔接班。有人还在转发旧通知，她弄不清该走哪条路。","goal":"东边能走，西边要等新通知。帮阿禾认清去交接塔和回来时的路。","question":"阿禾听说西边还要等通知，以为以后都不能走西边了。你打算先怎么帮她？","plans":{"A":{"title":"先看地图认路","desc":"从码头出发，带她找出能走的路，再解释为什么暂时不走西边。","feedback":"阿禾找到了交接塔，却以为回去时西边就一定能走。","reviewProblem":"阿禾以为回去时西边就能走。"},"B":{"title":"先分清新旧通知","desc":"先帮她分清新旧通知，再带她从候船区走到交接塔。","feedback":"阿禾知道西边还得等通知，但担心回去时会跟着旧路牌走错。","reviewProblem":"阿禾怕自己跟着旧路牌走错。"}},"adjust":"阿禾要从交接塔回去了。怎样帮她在岔路口认清方向？","changes":{"X":{"title":"陪她沿东边走回去","desc":"陪她走一遍回去的路。下次没有人陪，她得自己认路。"},"Y":{"title":"在路口放指示牌","desc":"让她在路口能看见方向。路况变了，就得换牌子。"}},"routes":{"AX":{"steps":[{"title":"标出两个容易走错的路口","valid":["ac","ca"]},{"title":"带阿禾沿东边去交接塔","valid":["aucd","avcd"]},{"title":"陪阿禾沿东边回码头","valid":["dcua","dcva"]}],"result":"阿禾沿东边回到了码头。她记住了，西边要等新通知。","reviewBenefit":"阿禾认清了回码头的路，方舟完成了交接。"},"AY":{"steps":[{"title":"标出两个容易走错的路口","valid":["ac","ca"]},{"title":"带阿禾沿东边去交接塔","valid":["aucd","avcd"]},{"title":"在码头到交接塔的路上放指示牌","valid":["ade"]}],"result":"阿禾看懂了路牌，知道从码头往返交接塔都走东边，西边得等新通知。","reviewBenefit":"阿禾能看懂回码头的路牌，方舟完成了交接。"},"BX":{"steps":[{"title":"找出仍然有效的两条消息","valid":["bc","cb"]},{"title":"带阿禾沿东边去交接塔","valid":["bucd","bvcd"]},{"title":"陪阿禾沿东边回候船区","valid":["dcub","dcvb"]}],"result":"阿禾沿东边回到了候船区。她记住了，西边要等新通知。","reviewBenefit":"阿禾认清了回候船区的路，方舟完成了交接。"},"BY":{"steps":[{"title":"找出仍然有效的两条消息","valid":["bc","cb"]},{"title":"带阿禾沿东边去交接塔","valid":["bucd","bvcd"]},{"title":"在候船区到交接塔的路上放指示牌","valid":["bcf"]}],"result":"阿禾看懂了路牌，知道从候船区往返交接塔都走东边，西边得等新通知。","reviewBenefit":"阿禾能看懂回候船区的路牌，方舟完成了交接。"}},"plainTitle":"教阿禾认路"},"K20":{"clue":"西边能不能走还不清楚，司机只能走东边。仓库怕鲜鱼变质，检查组急着上船复查主灯。","goal":"帮接班的司机排好四班车，再想办法腾出车来，以备临时需要。","question":"去方舟的四班车都走东边。鲜鱼、邮件、查灯用的仪器和检查员各占一班。仓库和检查组都想用第一班车，你先送什么？","plans":{"A":{"title":"先送鲜鱼","desc":"鱼放久了会坏。先把鱼送上船，检查组就得晚一点才能查灯。","feedback":"四班车都排满了。检查组可能还要派人上船帮忙，这些人怎么过去？","reviewProblem":"四班车已排满，临时来帮忙的人可能没车坐。"},"B":{"title":"先送仪器","desc":"仪器先到，检查组能早点准备。鲜鱼得在码头多等一会儿。","feedback":"四班车都排满了。仓库可能还要多送几箱货，怎么运过去？","reviewProblem":"四班车已排满，临时加的货可能运不走。"}},"adjust":"西边还得等通知。只走东边，怎么腾出车来？","changes":{"X":{"title":"再开两班车","desc":"晚些时候还有空档。选两个时间加开两班车，但人和货得多等一会儿。"},"Y":{"title":"让车早点回来","desc":"提前找齐装车、卸车的工具。装卸快了，车就有时间多跑一趟。"}},"routes":{"AX":{"steps":[{"title":"安排人给鱼加冰、测试仪器","valid":["ab","ad","bc","cd"]},{"title":"先送鲜鱼，再排其余三班车","valid":["cpim","cpmi","cmpi"]},{"title":"选两个发车时间加开两班车","valid":["ab","ad","bd"]}],"result":"司机知道四班车都走东边，第一班送鲜鱼。两班加开的车可以接人。","reviewBenefit":"司机先送鲜鱼，再加开两班车接人上船帮忙。"},"AY":{"steps":[{"title":"安排人给鱼加冰、测试仪器","valid":["ab","ad","bc","cd"]},{"title":"先送鲜鱼，再排其余三班车","valid":["cpim","cpmi","cmpi"]},{"title":"选好装车和卸车的工具","valid":["ac","bd","cd","ab"]}],"result":"司机知道四班车都走东边，第一班送鲜鱼。装卸更快，车能早点回来接人。","reviewBenefit":"司机先送鲜鱼，还能提前回来接人上船帮忙。"},"BX":{"steps":[{"title":"安排人给鱼加冰、测试仪器","valid":["ac","bd","cd","ab"]},{"title":"先送仪器，再排其余三班车","valid":["pcim","pcmi","picm"]},{"title":"选两个发车时间加开两班车","valid":["ac","ad","cd"]}],"result":"司机知道四班车都走东边，第一班送仪器。两班加开的车可以运货。","reviewBenefit":"司机先送仪器，再加开两班车运临时增加的货。"},"BY":{"steps":[{"title":"安排人给鱼加冰、测试仪器","valid":["ac","bd","cd","ab"]},{"title":"先送仪器，再排其余三班车","valid":["pcim","pcmi","picm"]},{"title":"选好装车和卸车的工具","valid":["ab","ad","bc","cd"]}],"result":"司机知道四班车都走东边，第一班送仪器。装卸更快，车能早点回来运货。","reviewBenefit":"司机先送仪器，还能提前回来运临时增加的货。"}},"plainTitle":"安排四班车"},"K17":{"clue":"主灯靠左右两块电池供电。开灯时，两边都要有 5 格电，灯才不会闪。","goal":"测一测哪边电量不够，换上备用电池，再试开主灯。","question":"主灯一闪一闪，可能有一块电池电量不够。开灯时，正常的电池能保持 5 格。你想怎么测？","plans":{"A":{"title":"直接在船上测","desc":"左右各接一个电量表。开小灯和开主灯各测一次，看哪边的电量会下降。","feedback":"开小灯时，两边都是 5 格。开主灯时，左边仍是 5 格，右边只有 2 格。","reviewProblem":"开主灯时，右边的电池只有 2 格电。"},"B":{"title":"取下电池再测","desc":"把电池放上测试台。开一盏灯和开两盏灯各测一次，看哪边的电量会下降。","feedback":"开一盏灯时，两边都是 5 格。开两盏灯时，左边仍是 5 格，右边只有 2 格。","reviewProblem":"开两盏测试灯时，右边的电池只有 2 格电。"}},"adjust":"右边也需要 5 格电。你想怎么换电池？","changes":{"X":{"title":"换一块大电池","desc":"换上一块有 5 格电的大电池，留下小电池给其他设备用。"},"Y":{"title":"合用两块小电池","desc":"选两块小电池凑足 5 格电，留下大电池供下次更换。"}},"routes":{"AX":{"result":"在船上找到了问题。右边换成大电池后，方舟的主灯不再闪了。","steps":[{"title":"接好左右两个电量表","valid":["lr","rl"]},{"title":"开小灯和主灯各测一次，找出哪边电量下降","valid":["low.high.R","high.low.R"]},{"title":"换上一块大电池，试开主灯","valid":["5.R"]}],"reviewBenefit":"主灯不再闪了，小电池留作备用。"},"AY":{"result":"在船上找到了问题。右边换成两块小电池后，方舟的主灯不再闪了。","steps":[{"title":"接好左右两个电量表","valid":["lr","rl"]},{"title":"开小灯和主灯各测一次，找出哪边电量下降","valid":["low.high.R","high.low.R"]},{"title":"换上两块小电池，试开主灯","valid":["23.R","32.R","14.R","41.R"]}],"reviewBenefit":"主灯不再闪了，大电池留作备用。"},"BX":{"result":"在测试台上找到了问题。右边换成大电池后，方舟的主灯不再闪了。","steps":[{"title":"把两块电池放到测试台上","valid":["lr","rl"]},{"title":"开一盏灯和两盏灯各测一次，找出哪边电量下降","valid":["low.high.R","high.low.R"]},{"title":"换上一块大电池，试开主灯","valid":["5.R"]}],"reviewBenefit":"主灯不再闪了，小电池留作备用。"},"BY":{"result":"在测试台上找到了问题。右边换成两块小电池后，方舟的主灯不再闪了。","steps":[{"title":"把两块电池放到测试台上","valid":["lr","rl"]},{"title":"开一盏灯和两盏灯各测一次，找出哪边电量下降","valid":["low.high.R","high.low.R"]},{"title":"换上两块小电池，试开主灯","valid":["23.R","32.R","14.R","41.R"]}],"reviewBenefit":"主灯不再闪了，大电池留作备用。"}},"plainTitle":"换主灯电池"},"K42":{"clue":"主灯和电机共用 A、B 两条供电线。灯闪时，电机也忽快忽慢。","goal":"找出并断开有问题的线路，让另一条线给主灯供电。","question":"主灯和电机共用 A、B 两条供电线。灯闪时，电机也忽快忽慢。船上的时钟和设备的时钟不一致。你想先查哪份记录？","plans":{"A":{"title":"查主灯亮度","desc":"在两份记录里找到同一次闪光，对准时间后，看主灯变暗时有没有报警。","feedback":"主灯变暗时，供电系统发出了警报，但没显示是 A 线还是 B 线出了问题。","reviewProblem":"主灯变暗时有警报，但不清楚哪条线出了问题。"},"B":{"title":"查电机转速","desc":"在两份记录里找到同一次启动或停机，对准时间后，看电机加速时有没有报警。","feedback":"电机加速时，供电系统发出了警报，但没显示是 A 线还是 B 线出了问题。","reviewProblem":"电机加速时有警报，但不清楚哪条线出了问题。"}},"adjust":"要断开有问题的线路，让另一条线继续供电。你想怎么判断该断开哪一条？","changes":{"X":{"title":"看仪表读数","desc":"比较报警那一分钟的读数，看哪条线的读数超出了正常范围。"},"Y":{"title":"看值班记录","desc":"每条线都有一盏指示灯。查一查报警时，值班员亲眼看见哪盏灯在闪。"}},"routes":{"AX":{"result":"主灯变暗时，B 线的仪表读数异常。断开 B 线后，主灯不再闪了。","steps":[{"title":"用同一次闪光对准两份记录的时间","valid":["sun","moon"]},{"title":"看主灯变暗时是否报警","valid":["2.sig","sig.2"]},{"title":"对照仪表读数，断开有问题的线路","valid":["meter.B"]}],"reviewBenefit":"断开 B 线后，主灯不再闪了。"},"AY":{"result":"主灯变暗时，值班员看到 B 线的指示灯在闪。断开 B 线后，主灯不再闪了。","steps":[{"title":"用同一次闪光对准两份记录的时间","valid":["sun","moon"]},{"title":"看主灯变暗时是否报警","valid":["2.sig","sig.2"]},{"title":"对照值班记录，断开有问题的线路","valid":["note.B"]}],"reviewBenefit":"断开 B 线后，主灯不再闪了。"},"BX":{"result":"电机加速时，B 线的仪表读数异常。断开 B 线后，主灯不再闪了。","steps":[{"title":"用同一次启动或停机对准时间","valid":["start","stop"]},{"title":"看电机加速时是否报警","valid":["3.sig","sig.3"]},{"title":"对照仪表读数，断开有问题的线路","valid":["meter.B"]}],"reviewBenefit":"断开 B 线后，主灯不再闪了。"},"BY":{"result":"电机加速时，值班员看到 B 线的指示灯在闪。断开 B 线后，主灯不再闪了。","steps":[{"title":"用同一次启动或停机对准时间","valid":["start","stop"]},{"title":"看电机加速时是否报警","valid":["3.sig","sig.3"]},{"title":"对照值班记录，断开有问题的线路","valid":["note.B"]}],"reviewBenefit":"断开 B 线后，主灯不再闪了。"}},"plainTitle":"查找故障线路"},"K66":{"clue":"码头靠传送台把补给箱送上船。台面中间缺了两段，箱子过不去。","goal":"补上两段缺口，调平传送台，让箱子顺利送上船。","question":"箱子要从传送台左边送到右边的方舟上。中间缺了两段，你想用什么补上？","plans":{"A":{"title":"装两节滚筒","desc":"让箱子在一排会转动的滚筒上往前走。两节滚筒要分别调平，坏了能单独换。","feedback":"空箱通过了第一节滚筒，到了第二节却往旁边偏，差点滑下传送台。","reviewProblem":"空箱到了第二节滚筒就往一边偏。"},"B":{"title":"接两段传送带","desc":"让传送带带着箱子往前走。两段要接得一样高，箱子才不会卡住。","feedback":"空箱过了传送带的接头，却在快到出口时往旁边偏，差点滑下传送台。","reviewProblem":"空箱过了传送带的接头，快到出口时偏了。"}},"adjust":"台面已经调平了，但箱子还会跑偏。你想怎么让它走在中间？","changes":{"X":{"title":"加两块挡板","desc":"在箱子两边加挡板，防止箱子滑出去。遇到宽箱子时要把挡板往外挪。"},"Y":{"title":"两箱一起送","desc":"把两箱货放在同一个托盘上。两边一样重就不容易偏，但以后要成对运送。"}},"routes":{"AX":{"result":"两块挡板让箱子不再跑偏，补给又能送上船了。","steps":[{"title":"装好两节滚筒","valid":["lr","rl"]},{"title":"调平滚筒，试送空箱","valid":["roller.level"]},{"title":"把两块挡板往中间移，再试送一次","valid":["guide"]}],"reviewBenefit":"箱子不再跑偏，补给又能送上船了。"},"AY":{"result":"两箱货摆好后，托盘不再跑偏，补给又能送上船了。","steps":[{"title":"装好两节滚筒","valid":["lr","rl"]},{"title":"调平滚筒，试送空箱","valid":["roller.level"]},{"title":"在托盘两边各放一箱，再试送一次","valid":["outer","inner"]}],"reviewBenefit":"托盘不再跑偏，补给又能送上船了。"},"BX":{"result":"两块挡板让箱子不再跑偏，补给又能送上船了。","steps":[{"title":"接好两段传送带","valid":["lr","rl"]},{"title":"调平传送带，试送空箱","valid":["belt.level"]},{"title":"把两块挡板往中间移，再试送一次","valid":["guide"]}],"reviewBenefit":"箱子不再跑偏，补给又能送上船了。"},"BY":{"result":"两箱货摆好后，托盘不再跑偏，补给又能送上船了。","steps":[{"title":"接好两段传送带","valid":["lr","rl"]},{"title":"调平传送带，试送空箱","valid":["belt.level"]},{"title":"在托盘两边各放一箱，再试送一次","valid":["outer","inner"]}],"reviewBenefit":"托盘不再跑偏，补给又能送上船了。"}},"plainTitle":"修好传送台"},"K37":{"clue":"涨潮可能淹了路。东边能走，西边能走的消息可能已经过时了。","goal":"查清哪些消息是涨潮后在现场看到的，告诉接班的人该走哪条路。","question":"18:10 涨潮，原来能走的路可能被淹了。要帮接班的人选路去交接塔，你想怎么核对收到的四条消息？","plans":{"A":{"title":"按时间排消息","desc":"从早到晚排好四条消息，比较涨潮前后大家看到的情况。","feedback":"涨潮后，东边有两条新的现场消息。西边只转发了一条涨潮前的消息，还没人确认现在能不能走。","reviewProblem":"涨潮后，西边只有转发的旧消息。"},"B":{"title":"查消息的来源","desc":"找出哪条消息是转发的，和原消息对照，看谁亲自去过现场。","feedback":"西边的两条消息说的是同一件事，发生在涨潮前。涨潮后，东门岗和货运台都确认东边能走。","reviewProblem":"西边的两条消息其实来自同一份旧记录。"}},"adjust":"东边能走，西边涨潮后能不能走还不清楚。你想在给接班人的路线图上写什么？","changes":{"X":{"title":"写上查看时间","desc":"标出每条路最后一次有人去查看的时间，让接班的人判断消息是否过时。"},"Y":{"title":"写上消息来源","desc":"写清谁确认东边能走，西边还有什么情况需要接班的人去查。"}},"routes":{"AX":{"result":"排好消息后，路线图上写明了最后查看的时间。接班的人知道该走东边了。","steps":[{"title":"按时间先后排好消息","valid":["timeline"]},{"title":"找出两条确认涨潮后东边能走的消息","valid":["ac","ca"]},{"title":"标出两条路最后一次有人查看的时间","valid":["dates"]}],"reviewBenefit":"接班的人知道东边能走，西边还没确认。"},"AY":{"result":"排好消息后，路线图上写明了消息来源。接班的人知道该走东边了。","steps":[{"title":"按时间先后排好消息","valid":["timeline"]},{"title":"找出两条确认涨潮后东边能走的消息","valid":["ac","ca"]},{"title":"在图上标出两条路的消息来源","valid":["proof"]}],"reviewBenefit":"接班的人知道东边能走，西边还没确认。"},"BX":{"result":"找出转发的消息后，路线图上写明了最后查看的时间。接班的人知道该走东边了。","steps":[{"title":"找出原消息和转发消息","valid":["source"]},{"title":"找出两条确认涨潮后东边能走的消息","valid":["ac","ca"]},{"title":"标出两条路最后一次有人查看的时间","valid":["dates"]}],"reviewBenefit":"接班的人知道东边能走，西边还没确认。"},"BY":{"result":"找出转发的消息后，路线图上写明了消息来源。接班的人知道该走东边了。","steps":[{"title":"找出原消息和转发消息","valid":["source"]},{"title":"找出两条确认涨潮后东边能走的消息","valid":["ac","ca"]},{"title":"在图上标出两条路的消息来源","valid":["proof"]}],"reviewBenefit":"接班的人知道东边能走，西边还没确认。"}},"plainTitle":"核对通行消息"},"K08":{"clue":"主灯的电线断了。维修员需要一张图，看看新电线该从哪里绕过去。","goal":"画出新线路，帮维修员把主灯接回电源。","question":"左边是电源，右边是主灯。中间的电线断了，新电线从哪里绕过去？","plans":{"A":{"title":"从上面的窗边绕","desc":"把线画在窗边。这里没有金属反光，但阳光直射。","feedback":"通电后，电流从左往右走。窗边阳光刺眼，维修员看不清电流的方向。","reviewProblem":"窗边阳光太强，维修员看不清电流方向。"},"B":{"title":"沿下面的金属槽绕","desc":"把线画在金属槽里。这里晒不到太阳，但槽里能看到电线的倒影。","feedback":"通电后，电流从左往右走。金属槽反光，维修员看不清电流的方向。","reviewProblem":"金属槽反光，维修员看不清电流方向。"}},"adjust":"怎样让维修员看图就知道电流往哪边走？","changes":{"X":{"title":"画两个箭头","desc":"在线路的左半边和右半边各画一个箭头，都指向主灯。"},"Y":{"title":"标出「入」和「出」","desc":"左边靠近电源，标「入」。右边靠近主灯，标「出」。"}},"routes":{"AX":{"result":"窗边的线路图上有了箭头，维修员能看清电流方向了。","steps":[{"title":"在窗边选好四个接线点","valid":["2132","2133","2131","2122","2123","2121","2112","2113","2111","2332","2333","2331","2322","2323","2321","2312","2313","2311","2232","2233","2231","2222","2223","2221","2212","2213","2211","1132","1133","1131","1122","1123","1121","1112","1113","1111","1332","1333","1331","1322","1323","1321","1312","1313","1311","1232","1233","1231","1222","1223","1221","1212","1213","1211","3132","3133","3131","3122","3123","3121","3112","3113","3111","3332","3333","3331","3322","3323","3321","3312","3313","3311","3232","3233","3231","3222","3223","3221","3212","3213","3211"]},{"title":"选线条和颜色，测试能否通电","valid":["rm","rj","am","aj"]},{"title":"在左右两边画箭头","valid":["14f","14o","13f","13o","24f","24o","23f","23o"]}],"reviewBenefit":"维修员照图接好电线，主灯不再闪了。"},"AY":{"result":"窗边的线路图上有了「入」和「出」的标记，维修员能看清电流方向了。","steps":[{"title":"在窗边选好四个接线点","valid":["2132","2133","2131","2122","2123","2121","2112","2113","2111","2332","2333","2331","2322","2323","2321","2312","2313","2311","2232","2233","2231","2222","2223","2221","2212","2213","2211","1132","1133","1131","1122","1123","1121","1112","1113","1111","1332","1333","1331","1322","1323","1321","1312","1313","1311","1232","1233","1231","1222","1223","1221","1212","1213","1211","3132","3133","3131","3122","3123","3121","3112","3113","3111","3332","3333","3331","3322","3323","3321","3312","3313","3311","3232","3233","3231","3222","3223","3221","3212","3213","3211"]},{"title":"选线条和颜色，测试能否通电","valid":["rm","rj","am","aj"]},{"title":"在左边标「入」，右边标「出」","valid":["14f","14o","13f","13o","24f","24o","23f","23o"]}],"reviewBenefit":"维修员照图接好电线，主灯不再闪了。"},"BX":{"result":"金属槽的线路图上有了箭头，维修员能看清电流方向了。","steps":[{"title":"在金属槽里选好四个接线点","valid":["2132","2133","2131","2122","2123","2121","2112","2113","2111","2332","2333","2331","2322","2323","2321","2312","2313","2311","2232","2233","2231","2222","2223","2221","2212","2213","2211","1132","1133","1131","1122","1123","1121","1112","1113","1111","1332","1333","1331","1322","1323","1321","1312","1313","1311","1232","1233","1231","1222","1223","1221","1212","1213","1211","3132","3133","3131","3122","3123","3121","3112","3113","3111","3332","3333","3331","3322","3323","3321","3312","3313","3311","3232","3233","3231","3222","3223","3221","3212","3213","3211"]},{"title":"选线条和颜色，测试能否通电","valid":["rm","rj","am","aj"]},{"title":"在左右两边画箭头","valid":["14f","14o","13f","13o","24f","24o","23f","23o"]}],"reviewBenefit":"维修员照图接好电线，主灯不再闪了。"},"BY":{"result":"金属槽的线路图上有了「入」和「出」的标记，维修员能看清电流方向了。","steps":[{"title":"在金属槽里选好四个接线点","valid":["2132","2133","2131","2122","2123","2121","2112","2113","2111","2332","2333","2331","2322","2323","2321","2312","2313","2311","2232","2233","2231","2222","2223","2221","2212","2213","2211","1132","1133","1131","1122","1123","1121","1112","1113","1111","1332","1333","1331","1322","1323","1321","1312","1313","1311","1232","1233","1231","1222","1223","1221","1212","1213","1211","3132","3133","3131","3122","3123","3121","3112","3113","3111","3332","3333","3331","3322","3323","3321","3312","3313","3311","3232","3233","3231","3222","3223","3221","3212","3213","3211"]},{"title":"选线条和颜色，测试能否通电","valid":["rm","rj","am","aj"]},{"title":"在左边标「入」，右边标「出」","valid":["14f","14o","13f","13o","24f","24o","23f","23o"]}],"reviewBenefit":"维修员照图接好电线，主灯不再闪了。"}},"plainTitle":"画出供电线路"},"K72":{"clue":"东边能走，西边还不知道能不能走。接班的人需要一张指路图。","goal":"在图上标清东、西两条路的情况，给接班的人指路。","question":"从码头到交接塔，东边的路可以走，西边还不知道能不能走。你想怎么画这张指路图？","plans":{"A":{"title":"画两条路线","desc":"在图上画出两条路，每条路上放一块路牌。","feedback":"接班的人顺着图找到了东边的路。图一缩小，两块路牌上的标记就看不清了。","reviewProblem":"图缩小后，两块路牌的标记看不清了。"},"B":{"title":"把两块路牌并排放","desc":"把东、西两边的路牌放在一起，方便对照。","feedback":"接班的人在近处能分清两块路牌。退后几步，两块牌就很难分辨了。","reviewProblem":"站远了看，两块牌几乎一样。"}},"adjust":"把哪块路牌画得更显眼？","changes":{"X":{"title":"突出「东边能走」","desc":"把东边的路牌画得更醒目，方便大家找路。"},"Y":{"title":"突出「西边先别走」","desc":"把西边的路牌画得更醒目，提醒大家等消息。"}},"routes":{"AX":{"result":"路线图上，东边的「能走」更显眼了。","steps":[{"title":"在两条路上各放一块路牌","valid":["23","21","22","13","11","12","33","31","32"]},{"title":"标明东边能走、西边先别走","valid":["ph","pq","ch","cq"]},{"title":"让东边的路牌更显眼","valid":["t1","t2","b1","b2","s1","s2"]}],"reviewBenefit":"接班的人知道要沿东边的路去交接塔了。"},"AY":{"result":"路线图上，西边的「先别走」更显眼了。","steps":[{"title":"在两条路上各放一块路牌","valid":["23","21","22","13","11","12","33","31","32"]},{"title":"标明东边能走、西边先别走","valid":["ph","pq","ch","cq"]},{"title":"让西边的路牌更显眼","valid":["t1","t2","b1","b2","s1","s2"]}],"reviewBenefit":"接班的人知道要沿东边的路去交接塔了。"},"BX":{"result":"并排的两块路牌上，东边的「能走」更显眼了。","steps":[{"title":"在左右两栏各放一块路牌","valid":["23","21","22","13","11","12","33","31","32"]},{"title":"标明东边能走、西边先别走","valid":["ph","pq","ch","cq"]},{"title":"让东边的路牌更显眼","valid":["t1","t2","b1","b2","s1","s2"]}],"reviewBenefit":"接班的人知道要沿东边的路去交接塔了。"},"BY":{"result":"并排的两块路牌上，西边的「先别走」更显眼了。","steps":[{"title":"在左右两栏各放一块路牌","valid":["23","21","22","13","11","12","33","31","32"]},{"title":"标明东边能走、西边先别走","valid":["ph","pq","ch","cq"]},{"title":"让西边的路牌更显眼","valid":["t1","t2","b1","b2","s1","s2"]}],"reviewBenefit":"接班的人知道要沿东边的路去交接塔了。"}},"plainTitle":"画通道指示图"},"K31":{"clue":"维修员要查主灯两条供电线的电压。检查单里混进了旧单和重复的单子。","goal":"整理检查单，方便维修员逐项检查，恢复主灯供电。","question":"两条供电线叫甲线和乙线。每条线各有一张核对单用来查电压，一张登记单用来记结果。去掉多余的单子后，四张单子怎么排？","plans":{"A":{"title":"查完一条再查另一条","desc":"同一条线的两张单子放一起。查完、记好，再换另一条线。","feedback":"单子已经按线路分好了。接班的人还是看不出上一条线查完了没有。","reviewProblem":"接班的人看不出上一条线查完没有。"},"B":{"title":"先核对两条线，再登记","desc":"先放两张核对单，再放两张登记单。两条线都查完，再一起记录。","feedback":"两张核对单都排在前面。接班的人担心登记时把甲、乙两条线的电压抄反。","reviewProblem":"接班的人担心把两条线的电压抄反。"}},"adjust":"接班的人要核对每条线的检查情况。你想留下什么记录？","changes":{"X":{"title":"贴上确认条","desc":"给每张登记单贴一张纸条，写明哪条线已经查完。"},"Y":{"title":"附上电压单","desc":"仪表会打印电压读数。把打印出来的电压单附在对应的核对单上。"}},"routes":{"AX":{"result":"单子按线路排好了，两张登记单上都贴了确认条。","steps":[{"title":"移走旧单和重复的单子","valid":["25","52"]},{"title":"按线路排好四张单子","valid":["1234","3412"]},{"title":"在两张登记单上贴好确认条","valid":["ab","ba"]}],"reviewBenefit":"维修员按顺序查完两条线，恢复了主灯供电。"},"AY":{"result":"单子按线路排好了，两张核对单上都附了电压单。","steps":[{"title":"移走旧单和重复的单子","valid":["25","52"]},{"title":"按线路排好四张单子","valid":["1234","3412"]},{"title":"在两张核对单上附好电压单","valid":["ab","ba"]}],"reviewBenefit":"维修员按顺序查完两条线，恢复了主灯供电。"},"BX":{"result":"两张核对单排在前面，后面的两张登记单都贴了确认条。","steps":[{"title":"移走旧单和重复的单子","valid":["25","52"]},{"title":"先放两张核对单，再放登记单","valid":["1324","1342","3124","3142"]},{"title":"在两张登记单上贴好确认条","valid":["ab","ba"]}],"reviewBenefit":"维修员按顺序查完两条线，恢复了主灯供电。"},"BY":{"result":"两张核对单排在前面，每张都附了对应的电压单。","steps":[{"title":"移走旧单和重复的单子","valid":["25","52"]},{"title":"先放两张核对单，再放登记单","valid":["1324","1342","3124","3142"]},{"title":"在两张核对单上附好电压单","valid":["ab","ba"]}],"reviewBenefit":"维修员按顺序查完两条线，恢复了主灯供电。"}},"plainTitle":"整理检查单"},"K14":{"clue":"甲、乙两组在船上等物资。码头有六箱，只有检查完的才能送上船。","goal":"把没查完的箱子放到一边，再把能送的分给两组，记清每箱送给谁。","question":"六箱物资里，四箱已查完，可以送上船。甲组要三箱，可以分批收。乙组有一箱就能开工，有两箱能多做些。你想怎么分？","plans":{"A":{"title":"甲组三箱，乙组一箱","desc":"甲组这次就能收齐，乙组先用一箱。","feedback":"甲组的三箱要分几趟搬。搬运员担心来回几趟后，记不清哪箱送给谁。","reviewProblem":"分几趟搬，容易忘记哪箱送给谁。"},"B":{"title":"两组各分两箱","desc":"乙组能多做些。甲组先收两箱，等检查完了再补一箱。","feedback":"两组各有两箱，看起来差不多。搬运员担心把两组的箱子送反。","reviewProblem":"两批货数量一样，容易送错。"}},"adjust":"怎样让搬运员知道每箱送给谁？","changes":{"X":{"title":"给每个箱子盖章","desc":"盖上甲组或乙组的章，单看箱子就知道送给谁。"},"Y":{"title":"给每组一张清单","desc":"把同一组的箱号列在一起，送货时按清单核对。"}},"routes":{"AX":{"result":"四个箱子都盖了章，搬运员一看就知道送给哪一组。","steps":[{"title":"挑出还没检查完的两箱","valid":["26","62"]},{"title":"给甲组三箱，给乙组一箱","valid":["1112","1121","1211","2111"]},{"title":"按收货组给四个箱子盖章","valid":["ab","ba"]}],"reviewBenefit":"甲组收到三箱，乙组收到一箱。方舟能继续装货了。"},"AY":{"result":"两组各有一张清单，搬运员照着清单核对了箱号。","steps":[{"title":"挑出还没检查完的两箱","valid":["26","62"]},{"title":"给甲组三箱，给乙组一箱","valid":["1112","1121","1211","2111"]},{"title":"给每组附一张写有箱号的清单","valid":["ab","ba"]}],"reviewBenefit":"甲组收到三箱，乙组收到一箱。方舟能继续装货了。"},"BX":{"result":"四个箱子都盖了章，搬运员一看就知道送给哪一组。","steps":[{"title":"挑出还没检查完的两箱","valid":["26","62"]},{"title":"给甲、乙两组各分两箱","valid":["1212","1122","1221","2121","2211","2112"]},{"title":"按收货组给四个箱子盖章","valid":["ab","ba"]}],"reviewBenefit":"甲组和乙组各收到两箱。方舟能继续装货了。"},"BY":{"result":"两组各有一张清单，搬运员照着清单核对了箱号。","steps":[{"title":"挑出还没检查完的两箱","valid":["26","62"]},{"title":"给甲、乙两组各分两箱","valid":["1212","1122","1221","2121","2211","2112"]},{"title":"给每组附一张写有箱号的清单","valid":["ab","ba"]}],"reviewBenefit":"甲组和乙组各收到两箱。方舟能继续装货了。"}},"plainTitle":"分配补给箱"}},"times":{"task":360,"review":240,"reflection":480}}, fieldMode=false, key="", role="", navigating=false;
 let s, x=50, moving=false;
 let data={},trialCards=[];
 const license=()=>'<small>离线示例 · 使用 Mini-IP 中文改编问卷的固定示例回答。问卷分数为虚构数据。</small>';
@@ -3734,15 +3839,15 @@ function trialEnd(){
       if(item.activity_id===o.activity_id)row.chosen.push(o.activity_id);
     }
   }
-  s={stage:"review",arm:s.arm,index:0,cards:trialCards,profile,scores:c.example.scores,ratings:c.example.ratings,insights:[]};
+  s={stage:"roster",arm:s.arm,index:0,cards:trialCards,profile,scores:c.example.scores,ratings:c.example.ratings,insights:[]};
   showTrial();
 }
 function showTrial(){
   data={};
   document.body.className=s.stage;
   $("foot").innerHTML=btn("返回试玩首页","location.reload()");
-  const head='<div class="trial-banner"><b>P8　离线试玩</b>　问卷分数是虚构示例，工作记录来自你刚完成的任务。此页不保存。</div>';
-  app.innerHTML=head+(s.stage==="review"?review():s.stage==="compare"?comparePage():takeawayPage());
+  const head='<div class="trial-banner"><b>P9　离线试玩</b>　问卷分数是虚构示例，工作记录来自你刚完成的任务。此页不保存。</div>';
+  app.innerHTML=head+(s.stage==="roster"?rosterPage():s.stage==="review"?review():s.stage==="compare"?comparePage():takeawayPage());
   const note=app.querySelector(".route-actions small");
   if(note)note.textContent="本页只回看做完三步的任务。切换选项不会改动试玩结果。";
   if($("endTakeaway")){
@@ -3759,6 +3864,17 @@ function act(action,p={}){
       rememberTrial();
     }
     return previewAct(action,p);
+  }
+  if(s.stage==="roster"){
+    if(action==="roster"){
+      s.rosterValues=p.values.slice();
+      s.rosterScores=Array.from("RIASEC",code=>{
+        const values=c.roster.groups.map(g=>p.values[g.items.find(j=>j.code===code).id]);
+        return values.includes("skip")?null:values.reduce((a,b)=>a+Number(b),0);
+      });
+      s.stage="review";showTrial();
+    }
+    return;
   }
   if(action==="write"&&s.stage==="review"){s.stage="compare";showTrial();}
   else if(action==="compare"&&s.stage==="compare"&&p.cardId===s.cards[s.index].id){
@@ -3879,13 +3995,8 @@ function jumpToRecord(index,fromPager=false){
   if(s.stage!=="review"||s.paused||!el||el.dataset.episode!==s.cards[index]?.id)return;
   app.querySelectorAll(".record[data-episode]").forEach(other=>other.hidden=other!==el);
   app.querySelectorAll("button.journey-stop").forEach(b=>b.setAttribute("aria-pressed",String(b.getAttribute("aria-controls")===el.id)));
-  const current=episodeParts(s.cards[index]),all=s.cards.flatMap(episodeParts);
-  app.querySelectorAll(".profileRow").forEach(row=>{
-    const cue=current.find(it=>it.code===row.dataset.code);
-    row.classList.toggle("here",!!cue);
-    const label=cue||all.find(it=>it.code===row.dataset.code);
-    if(label)row.querySelector(".workCue").textContent=label.tag;
-  });
+  const current=taskRow(s.cards[index].activity_id);
+  app.querySelectorAll(".profileRow").forEach(row=>row.classList.toggle("here","RIASEC"[current]===row.dataset.code));
   const last=s.cards.length-1;
   if(last>0){
     $("trip-back").disabled=index===0;
@@ -3940,7 +4051,7 @@ function interestPanel(){
   return '<section class="rec-self" aria-label="任务前的问卷自评">'+
     '<h2>任务前的兴趣自评</h2><p>分数越高，表示你越喜欢这类活动。</p>'+
     '<dl class="scores">'+rows+'</dl>'+
-    '<small>每类 5 题，只有问卷计分。一次选择不能决定你适合哪种职业。</small></section>';
+    '<small>这里显示任务前的问卷分数。每类 5 题，不含分工选择。</small></section>';
 }
 // Main activity, first method A/B and response X/Y. These describe work
 // in the route, never a trait or a weight attached to a required click.
@@ -4006,50 +4117,140 @@ function localParts(card){
   for(const item of list)byCode.set(item.code,item.tag);
   return [...byCode.values()];
 }
+const dutyWords=["交给同伴","我帮一点","各做一半","我多做些","我全包","跳过"];
+let dutyPage=0,dutyDraft=[];
+function rosterPage(){
+  dutyDraft=Array.from({length:30},(_,i)=>data[i]??"");
+  dutyPage=c.roster.groups.findIndex(g=>g.items.some(j=>!dutyDraft[j.id]));
+  if(dutyPage<0)dutyPage=c.roster.groups.length-1;
+  return `<section id="duty" class="roster-board">${dutyMarkup()}</section>`;
+}
+function dutyMarkup(){
+  const group=c.roster.groups[dutyPage],task=c.tasks[dutyPage];
+  const card=task&&s.cards.find(r=>r.event_id===task.event_id);
+  const context=card?`上次你选了「${esc(card.title)}」。`:"";
+  const scene=arkScene([0,1,2,1,0][dutyPage],"panorama").replace(/<style>[\s\S]*?<\/style>/g,"")
+    .replace('viewBox="0 0 1600 600"', 'viewBox="0 0 1600 600" preserveAspectRatio="xMidYMid slice"');
+  const rows=group.items.map(({title,id})=>{
+    const buttons=dutyWords.map((label,i)=>{
+      const v=i===5?"skip":String(i);
+      return `<button type="button" aria-pressed="${dutyDraft[id]===v}" data-value="${v}" onclick="chooseDuty(this,${id})">${label}</button>`;
+    }).join("");
+    return `<div data-job="${id}"><div id="job-${id}">${esc(title)}</div><div role="group" aria-labelledby="job-${id}" class="duty-buttons">${buttons}</div></div>`;
+  }).join("");
+  const last=dutyPage===c.roster.groups.length-1;
+  return `<div class="duty-scene"><div><span>下一趟航行　/　分工 ${dutyPage+1} / 5</span>
+    <h1 tabindex="-1">${esc(group.title)}</h1><p>${context}${esc(group.note)}</p></div><div aria-hidden="true">${scene}</div></div>
+    <div class="duty-how"><h2>每件工作，你想接多少？</h2><p>假设时间够、两人都能做。每行单独选，想多接几件也可以。</p></div>
+    <div class="duty-lines">${rows}</div>
+    <nav class="duty-nav"><button type="button" id="rosterPrev" onclick="shiftDuty(-1)" ${dutyPage?"":"disabled"}>上一步</button>
+      <span id="dutyLeft" aria-live="polite">${dutyStatus()}</span>
+      <button type="button" class="primary" id="rosterNext" onclick="shiftDuty(1)">${last?"确认分工，看对照":"下一站　→"}</button></nav>
+    <p class="duty-hint">想承担得越多，分工分数越高。跳过一项，该类工作就不算总分。${last?"确认后不能更改。":""}</p>`;
+}
+function dutyStatus(){
+  const left=c.roster.groups[dutyPage].items.filter(j=>!dutyDraft[j.id]).length;
+  return left?"还有 "+left+" 项没选":"这一页已选完";
+}
+function chooseDuty(button,id){
+  if(s.stage!=="roster"||s.paused||navigating)return;
+  dutyDraft[id]=button.dataset.value;
+  for(const peer of button.parentElement.children)peer.setAttribute("aria-pressed",String(peer===button));
+  $("dutyLeft").textContent=dutyStatus();
+  act("form",{values:dutyDraft.slice()},true);
+}
+function markDuty(){
+  if(s.stage==="roster"&&!s.paused&&!document.hidden&&!s.rosterSeen?.includes(dutyPage))act("rosterShown",{group:dutyPage},true);
+}
+function shiftDuty(delta){
+  if(s.stage!=="roster"||s.paused||navigating)return;
+  if(delta===1){
+    const missing=c.roster.groups[dutyPage].items.find(j=>!dutyDraft[j.id]);
+    if(missing){
+      $("dutyLeft").textContent="每行选一项，也可以选「跳过」。";
+      document.querySelector(`[data-job="${missing.id}"] button`).focus();
+      return;
+    }
+    if(dutyPage===c.roster.groups.length-1)return act("roster",{values:dutyDraft.slice()});
+  }
+  dutyPage=Math.max(0,dutyPage+delta);
+  $("duty").innerHTML=dutyMarkup();
+  $("duty").querySelector("h1").focus({preventScroll:true});
+  window.scrollTo(0,0);
+  markDuty();
+}
+function jobChoice(item){
+  const value=s.rosterValues[item.id];
+  return {value,word:dutyWords[value==="skip"?5:Number(value)],dim:"RIASEC".indexOf(item.code)};
+}
+function linkedJob(card,ref=card.activity_id){
+  return c.roster.groups[c.tasks.findIndex(t=>t.event_id===card.event_id)].items.find(j=>j.ref===ref);
+}
+function dutyImpact(item){
+  const {value,word,dim}=jobChoice(item);
+  return `<div class="duty-impact"><span>下趟 · ${word}</span><b>${interests[dim][0]} ${value==="skip"?"未计分":"+"+value}</b></div>`;
+}
+function dutyReason(item){
+  const {value,word,dim}=jobChoice(item),type=interests[dim][0],sum=s.rosterScores[dim];
+  const action=`下趟你选了「${word}」。`;
+  if(value==="skip")return action+`${type}不算总分。`;
+  if(sum==null)return action+`这项给${type}记 ${value} 分。同类还有跳过的工作，不算总分。`;
+  const alt=value==="4"?2:4;
+  return `下趟选「${word}」，${type}记 ${value} 分，另四项共 ${sum-Number(value)} 分。若改选「${dutyWords[alt]}」，这类分工就从 ${sum} 变成 ${sum-Number(value)+alt} 分。`;
+}
+function dutyRows(code){
+  const items=c.roster.groups.map(g=>g.items.find(j=>j.code===code));
+  const total=s.rosterScores["RIASEC".indexOf(code)];
+  const math=total===null?"有项目跳过，保留每项选择，不算总分。":
+    items.map(j=>s.rosterValues[j.id]).join(" + ")+" = "+total+" 分";
+  return `<b>下一趟分工　${math}</b><ol>${items.map(j=>{
+    const {value,word}=jobChoice(j);
+    return `<li>${esc(j.title)}<strong>${word}${value==="skip"?"":" · "+value+" 分"}</strong></li>`;
+  }).join("")}</ol>`;
+}
 function activityProfilePanel(activeId){
   const rows=interests.map(([label,eg],d)=>{
-    const code="RIASEC"[d],parts=s.cards.flatMap(card=>episodeParts(card).filter(it=>it.code===code));
-    const related=s.cards.filter(card=>parts.some(it=>it.id===card.activity_id));
-    const cue=parts.find(it=>it.id===activeId)||parts[0];
-    const why=related.map(card=>{
-      const items=parts.filter(it=>it.id===card.activity_id);
+    const code="RIASEC"[d],a=s.scores[d],b=s.rosterScores[d];
+    const why=s.cards.flatMap(card=>{
+      const parts=episodeParts(card).filter(it=>it.code===code);
+      if(!parts.length)return [];
       const actor=card.actor==="system"?"你选择，系统演示":"你亲手操作";
-      return `<div><b>${esc(card.title)} · ${actor}</b>${items.map(it=>`<p>${it.at!==card.title?'帮同伴 · ':''}${esc(it.what)}</p>`).join("")}</div>`;
+      return [`<div><b>${esc(card.title)} · ${actor}</b>${parts.map(it=>`<p>${it.at!==card.title?'帮同伴 · ':''}${esc(it.what)}</p>`).join("")}</div>`];
     }).join("");
-    return `<details class="profileRow${parts.some(it=>it.id===activeId)?" here":""}" data-code="${code}">
+    const cell=(n,title)=>n===null?'<small>未计分</small>':`${n}<small> / 20</small><meter min="0" max="20" value="${n}" aria-label="${title}"></meter>`;
+    return `<details class="profileRow${activeId&&taskRow(activeId)===d?" here":""}" data-code="${code}">
       <summary><span class="typeCell"><b>${label}</b><small>${taskNames[d]}</small></span>
-        <span class="selfNum">${s.scores[d]}<small> / 20</small><meter min="0" max="20" value="${s.scores[d]}" aria-label="问卷自评"></meter></span>
-        <span class="workCue${parts.length?'':' missing'}">${parts.length?esc(cue.tag):'暂无对应经历'}</span>
-      </summary><div class="source-list">${why||'这次没有记录到可对照的步骤。'}<div>问卷举例　${esc(eg)}</div></div></details>`;
+      <span class="selfNum">${cell(a,"问卷自评")}</span><span class="taskNum choiceNum">${cell(b,"下趟分工")}</span></summary>
+      <div class="source-list">${dutyRows(code)}<div>问卷举例　${esc(eg)}</div>${why?'<b>当时涉及的步骤 · 不计分</b>'+why:""}</div></details>`;
   }).join("");
-  return `<aside class="sideProfile" aria-label="问卷自评和工作内容">
-    <div class="profileHead"><b>活动类型</b><b>问卷自评</b><b>这次涉及的工作</b></div>${rows}
-    <div class="profileNote"><b>点一行看全部步骤。</b> 同一件事可能涉及几类工作。没有记录不代表不喜欢。</div>
-    <details class="calc-note"><summary>为什么一件事会出现在几行？</summary>只有问卷计分。右边按步骤的工作内容举例，包含为完成任务必须做的事。选一种方案不代表喜欢其中的每一步。你也可以有不同的理解。</details>
+  return `<aside class="sideProfile" aria-label="问卷自评和分工选择">
+    <div class="profileHead"><b>活动类型</b><b>问卷自评</b><b>下趟分工</b></div>${rows}
+    <div class="profileNote"><b>点一行看 5 项分数。</b> 左边是你平时有多喜欢，右边是下趟想接多少。可比较各自靠前的工作，分差不代表兴趣变化。</div>
+    <details class="calc-note"><summary>分工怎么算？</summary>每类有 5 件工作。从「交给同伴」到「我全包」依次记 0 到 4 分。实际操作、系统演示和用时都不加分。分工还可能受熟悉程度等影响。</details>
   </aside>`;
 }
 function forkContent(card,point){
   const id=card.activity_id, focus=routeFocus[id],lab=c.labs[id],{plan,change}=card.recap;
   const facts=new Map(card.facts);
-  const box=(picked,title,meaning,result,tag='')=>`<div class="fork-option${picked?' actual':''}">
-    <div><small>${picked?"你的选择":"如果改选"}${tag}</small><strong>${esc(title)}</strong></div>
-    <span>${esc(meaning)}</span>${result?`<p>${esc(result)}</p>`:""}</div>`;
+  const box=(picked,title,meaning,result,item)=>`<div class="fork-option${picked?' actual':''}">
+    <div><small>${picked?"当时选了":"另一种做法"}</small><strong>${esc(title)}</strong></div>
+    <span>${esc(meaning)}</span>${result?`<p>${esc(result)}</p>`:""}${item?dutyImpact(item):""}</div>`;
   if(point==="relay"){
     const job=helpFor(card),r=c.relay[c.tasks.findIndex(t=>t.event_id===card.event_id)];
     const other=r[card.relay.pick==="L"?"R":"L"];
     const actual=card.relay.shown?job.result:card.relay.answers.length===2?"两步已结束，未记录结果画面。":"没有完成这项工作。";
     const how=card.relay.answers.map((ans,n)=>job.steps[n].tiles["abc".indexOf(ans)]).join(" → ");
     const tail=how?(card.actor==="system"?"系统演示　":"你的操作　")+esc(how):"记录中只有这次选择。";
-    return `<div class="fork-grid">${box(true,job.title,job.focus,actual)}${box(false,other.title,other.focus,other.result)}</div>
-      <p class="fork-note">${tail}</p>`;
+    return `<div class="fork-grid">${box(true,job.title,job.focus,actual,linkedJob(card,card.relay.pick))}${box(false,other.title,other.focus,other.result,linkedJob(card,card.relay.pick==="L"?"R":"L"))}</div>
+      <p class="fork-note">${tail}</p><p class="duty-reason">${dutyReason(linkedJob(card,card.relay.pick))}</p>`;
   }
   if(point==="activity"){
     const options=c.tasks.find(t=>t.event_id===card.event_id).options.filter(o=>taskRow(o.activity_id)>=0);
     const cells=options.map(o=>{
       const key=o.activity_id;
-      return box(key===id,o.title,o.goal_contribution,"");
+      return box(key===id,o.title,o.goal_contribution,"",linkedJob(card,key));
     });
-    return `<div class="fork-grid all-paths">${cells.join("")}</div><p class="fork-note">四种工作都能帮到方舟，各自解决的问题不同。</p>`;
+    return `<div class="fork-grid all-paths">${cells.join("")}</div><p class="duty-reason"><b>这项工作要${esc(focus[0])}。</b>${dutyReason(linkedJob(card))}</p>`;
   }
   const first=point==="plan", key=first?plan:change, alt=({A:"B",B:"A",X:"Y",Y:"X"})[key];
   const options=first?lab.plans:lab.changes;
@@ -4061,7 +4262,7 @@ function forkContent(card,point){
   };
   const note=first?"两种做法都服务于同一个目标。":"两种调整都从「"+esc(lab.plans[plan].title)+"」开始。";
   const issue=!first&&facts.has("遇到的问题")?`<p class="route-issue">当时遇到的问题　${esc(facts.get("遇到的问题"))}</p>`:"";
-  return `${issue}<div class="fork-grid">${show(key,true)}${show(alt,false)}</div><p class="fork-note">${note}</p>`;
+  return `${issue}<div class="fork-grid">${show(key,true)}${show(alt,false)}</div><p class="fork-note">${note} 换个做法不会改变下趟的分工。</p>${dutyImpact(linkedJob(card))}`;
 }
 function openFork(i,point){
   const el=$("trip-"+i),card=s.cards[i];
@@ -4075,7 +4276,7 @@ function openFork(i,point){
 function routeRecord(card,i){
   const {plan}=card.recap;
   const facts=new Map(card.facts),summary=facts.get("帮上了什么忙")||facts.get("进度");
-  const active=plan?"plan":"activity";
+  const active="activity";
   const tabs=[["activity","选哪项工作"],["plan","先怎么做"],["change","怎么调整"],["relay","帮同伴"]]
     .filter(([key])=>key==="activity"||card.recap[key]||(key==="relay"&&card.relay?.pick)).map(([key,label],no)=>
       `<button type="button" data-point="${key}" aria-pressed="${active===key}" onclick="openFork(${i},'${key}')">${no+1}　${label}</button>`).join("");
@@ -4097,33 +4298,23 @@ function review(){
   if(!validProfile()||s.profile?.length!==6||s.cards.some(card=>taskRow(card.activity_id)<0))
     return "<h1>回看暂不可用</h1><p>记录不完整，请联系主持人核对。</p>";
   const max=c.times.review%60===0?c.times.review/60+" 分钟":c.times.review+" 秒";
-  const cards=s.cards.map(routeRecord).join("")||'<p>这次没有选定活动。任务列保留为空，可以查看问卷自评。</p>';
+  const cards=s.cards.map(routeRecord).join("")||'<p>这次没有选定主任务。你依然可以对照问卷和下趟分工，点开每行看具体选择。</p>';
   const pager=s.cards.length>1?`<div class="trip-pager"><button type="button" id="trip-back" disabled onclick="turnRecord(-1)">上一段</button>
     <span id="trip-now" aria-live="polite">1 / ${s.cards.length}</span>
     <button type="button" id="trip-next" onclick="turnRecord(1)">下一段</button></div>`:"";
-  return `<div class="trip-head"><h1>问卷里喜欢的事，这次遇到了吗？</h1><p>选一段看细节。左边高亮的几行都和这段有关。</p></div>
+  return `<div class="trip-head"><h1>平时喜欢的工作，下趟想接多少？</h1><p>看当时的选择怎样帮到方舟。橙色分数只来自下趟分工。</p></div>
     ${journey()}<div class="route-grid">${activityProfilePanel(s.cards[0]?.activity_id)}
       <section class="rec-tasks" aria-label="逐步对照">${cards}${pager}</section></div>
     <nav class="actions route-actions"><small>最多 ${max}，看图时继续计时。假设的选项不会改动记录。如有记录错误，请告诉实验员。</small>
     ${go(s.cards.some(card=>card.work)?"继续，比较感受":"进入独立写作","write")}</nav>${license()}`;
 }
 function profileComparison(){
-  const max=Math.max(...s.scores),best=interests.filter((_,d)=>s.scores[d]===max).map(([label])=>label);
-  const lead=best.length===6?"六类都是 "+max+" 分":best.join("、")+(best.length>1?" 并列最高":" 最高")+"（"+max+" 分）";
-  // Prefer repeated, opted-in work from separate events. Required substeps
-  // never turn into a claim that this person sought a type or a higher score.
-  const picked=s.cards.flatMap(card=>{
-    const work=[{code:"RIASEC"[taskRow(card.activity_id)],tag:card.title,id:card.id}];
-    const job=helpFor(card);
-    if(job&&card.relay.answers.length===2)work.push({code:job.code,tag:job.title,id:card.id});
-    return work;
-  });
-  const similar=(a,b)=>a.id!==b.id&&a.code===b.code;
-  const first=picked.find(a=>picked.some(b=>similar(a,b)));
-  const second=first&&picked.find(b=>similar(first,b));
-  const together=first?`「${first.tag}」和「${second.tag}」都涉及${taskNames["RIASEC".indexOf(first.code)]}。`:
-    s.cards.map(card=>helpFor(card)&&card.relay.answers.length===2?helpFor(card).title:card.title).join("、");
-  return `<div class="paired-lines"><div><b>问卷自评</b><span>${esc(lead)}</span></div><div><b>${first?"两段经历":"你选过的事"}</b><span>${esc(together)}</span></div></div>`;
+  function lead(values){
+    if(values.some(x=>x==null))return "有跳过的项目，点开左边各行看自己的选择。";
+    const max=Math.max(...values),best=interests.filter((_,d)=>values[d]===max).map(([label])=>label);
+    return best.length===6?"六类都是 "+max+" 分":best.join("、")+(best.length>1?" 并列最高":" 最高")+"（"+max+" 分）";
+  }
+  return `<div class="paired-lines"><div><b>问卷自评</b><span>${lead(s.scores)}</span></div><div><b>下趟分工</b><span>${lead(s.rosterScores)}</span></div></div>`;
 }
 function judgmentPage(a,title){
   if(!validProfile())return "<h1>暂时无法显示自评</h1><p>请联系主持人核对本场资料。</p>";
@@ -4140,7 +4331,7 @@ function judgmentPage(a,title){
     '</nav></section></div>';
 }
 
-// P8. Shared prompts before writing. Keep both the task comparison and its source separate from the writing screen.
+// P9. Shared prompts before writing. Keep both the task comparison and its source separate from the writing screen.
 // Each reference is a fixed one-based questionnaire item, chosen for its
 // activity content, never selected by a participant's rating or an outcome.
 // The questionnaire key is unchanged. Activity counts never modify the self-rating.
@@ -4208,11 +4399,11 @@ function comparePage(){
         <h2>${esc(g.item)}</h2>
         <div class="cmp-vote">当时你选了 <strong>${esc(g.rating)}</strong></div>
         <details><summary>${esc(g.category)}活动　${g.score} / 20　<span>查看这类题</span></summary>
-        <p>这类题涉及${esc(refClass)}。分数只来自问卷中的 5 道题。这次任务只是一个对照例子。</p><ul>${others}</ul></details>
+        <p>这类题涉及${esc(refClass)}。这列只加总问卷里的 5 道题。分工另算。</p><ul>${others}</ul></details>
       </div>
       <div class="cmp-side cmp-task">
         <div><div class="cmp-label">这次的经历<span>${esc(card.method)}</span></div>
-          <h2>${esc(card.title)}</h2><p>${esc(card.work)}</p>${crew?'<div class="cmp-count">另外选了「'+esc(crew.title)+'」</div>':""}
+          <h2>${esc(card.title)}</h2>${dutyImpact(linkedJob(card))}<p>${esc(card.work)}</p>${crew?'<div class="cmp-count">另外选了「'+esc(crew.title)+'」</div>':""}
         </div>${recapLens(card,s.index)}
       </div>
     </div>
@@ -4251,7 +4442,7 @@ function takeawayPage(){
   const prompt=focus?`<div class="take-prompt"><b>换个情况想一想</b><span>${esc(considerAgain[focus.card.activity_id])}</span></div>`:"";
   const description=focus?.v.link==="different" ? "你觉得「"+esc(focus.g.item)+"」和「"+esc(focus.card.title)+"」带给你的感受不同。":selected.length
     ?"你觉得"+selected.map(({v,g})=>"「"+esc(g[v.aspect])+"」").join("、")+"更吸引你。"
-    :picked.length?"下面是你刚刚对这些经历的看法。":"你没有填写对照问题。下面只列出问卷回答和完成的任务。";
+    :picked.length?"下面是你刚刚对这些经历的看法。":"你没有填写对照问题。下面是问卷、分工和任务记录。";
   const lines=rows.map(({card,g,v})=>{
     if(!g || !v)return "";
     const result=v.link?compareLinks[v.link]:"未作比较";
@@ -4274,7 +4465,7 @@ function takeawayPage(){
     <div class="route-grid">${activityProfilePanel()}
       <div class="take-overview">${profileComparison()}<p class="take-intro">${description}</p>
       <div class="take-list">${lines}</div>${goal}${prompt}</div></div>
-    <nav class="cmp-nav"><small>只有问卷计分。是否喜欢这些工作，由你自己判断。下一页独立写作，这些内容将收起。</small>
+    <nav class="cmp-nav"><small>问卷和分工分别计分。下一页独立写作，这些内容将收起。</small>
       <button class="primary" type="button" id="endTakeaway" onclick="act('takeaway')">进入独立写作 <span aria-hidden="true">→</span></button></nav></div>`;
 }
 
@@ -4294,6 +4485,6 @@ app.innerHTML='<div class="opening"><div class="poster" aria-hidden="true">'+
   '<h1>潮汐方舟</h1><p>今天傍晚，方舟要离开这座海港。<br>修好主灯，装上补给，告诉接班的人该怎么走。</p>'+
   '<div class="peek">'+btn("预览游戏组","preview('GAME')","launch")+btn("预览情境组","preview('SCENARIO')","quick")+
   '</div></div><div class="routeLine">'+course.map((p,i)=>'<span><i>0'+(i+1)+'</i>'+p+'</span>').join('<em></em>')+'</div></div>'+
-  '<div class="shortcuts"><div><b>仅供试玩</b><p>做完一段就能回看刚才的选择，问卷用虚构示例。跳关、切换组别或关闭会清空记录。</p></div>'+
-  '<small>SYNTHETIC　/　d8451a7a2309</small></div>';
+  '<div class="shortcuts"><div><b>仅供试玩</b><p>做完一段可试分工和回看。问卷用虚构示例。跳关、切换组别或关闭会清空记录。</p></div>'+
+  '<small>SYNTHETIC　/　c4f80c795d13</small></div>';
 </script></body></html>

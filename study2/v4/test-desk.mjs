@@ -26,7 +26,7 @@ for (const port of [4324,4325,4326]) {
 const base='http://127.0.0.1:'+slots[4324]+'/';
 mkdirSync(copy,{recursive:true});mkdirSync(join(copy,'../../public'),{recursive:true});
 for(const name of ['robot.svg','world.svg'])copyFileSync(join(root,'../../public',name),join(copy,'../../public',name));
-const sources=['desk.mjs','launch.mjs','setup.mjs','server.mjs','engine.mjs','export.mjs','index.html','forms.js','scene.js','stations.js','play.js','config.json','docs.json','settings.json','style.css','ark.css','stations.css',...['tech','social','craft'].flatMap(s=>['.js','.css','.json'].map(e=>s+e))];
+const sources=['desk.mjs','launch.mjs','setup.mjs','server.mjs','engine.mjs','export.mjs','index.html','forms.js','scene.js','stations.js','play.js','config.json','docs.json','roster.json','settings.json','style.css','ark.css','stations.css',...['tech','social','craft'].flatMap(s=>['.js','.css','.json'].map(e=>s+e))];
 for(const name of sources){
   let src=readFileSync(join(root,name),'utf8');
   if(name.endsWith('.mjs'))src=src.replace(/\b432[456]\b/g,n=>String(slots[n]));
@@ -80,6 +80,9 @@ try{
   assert.equal(seen('launch').length,1);
   const before=await post('status');
   assert.equal(before.source,'SYNTHETIC');assert.equal(before.active,false);
+  const settings=await post('config');
+  assert.deepEqual(settings.roster,JSON.parse(readFileSync(join(copy,'roster.json'),'utf8').replace(/^\uFEFF/,'')));
+  assert.deepEqual(settings.relay,JSON.parse(readFileSync(join(copy,'config.json'),'utf8')).relay);
   session=await post('new',{build:before.build});
   assert.equal((await post('status')).active,true);
   await assert.rejects(cli('stop'),e=>e.stderr.includes('未结束'));

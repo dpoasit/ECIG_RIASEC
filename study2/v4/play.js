@@ -106,7 +106,7 @@ function demoCup(){
 }
 function robot(){return '<div id="bot" aria-hidden="true"><div>'+arkHero()+'</div></div>'}
 function quitLeg(){
-  if(confirm(s.eventIndex===2?'提前结束这一段并进入回看吗？未完成的步骤不会记为完成。':'提前结束这一段并进入下一段吗？无法返回。'))act('finish');
+  if(confirm(s.eventIndex===2?(previewMode?'提前结束这一段并结束预览吗？':'提前结束这一段并进入分工吗？未完成的步骤不会记为完成。'):'提前结束这一段并进入下一段吗？无法返回。'))act('finish');
 }
 function play(){
   const g=s.arm==='GAME';

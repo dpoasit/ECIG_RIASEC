@@ -27,7 +27,7 @@ export function paperDocuments() {
 }
 export function paperConfig() {
   return {
-    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P8",
+    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P9",
     candidate_only:false, formal_mode_enabled:true, tasks:demo.tasks, relay:demo.relay,
     timing_seconds:demo.timing_demo_only_seconds,
     allocation:{method:"randomized_permuted_blocks",block_size:4,ratio:{GAME:1,SCENARIO:1}},
@@ -227,6 +227,41 @@ for(const [i,row] of cfg.relay.entries()){
     codes.push(item.code);
   }
   check(Array.from("RIASEC").every(code=>codes.includes(code)));
+}
+// P9. Array position is the stable item ID, independent of display order.
+// The same content is served to both arms, separately from their original ratings.
+export const roster=JSON.parse(read("roster.json"));
+check(nonblank(roster.version) && Array.isArray(roster.groups) && roster.groups.length===5 &&
+  roster.groups.every(g=>nonblank(g.title) && nonblank(g.note) &&
+    Array.isArray(g.items) && g.items.length===6));
+const rosterItems=roster.groups.flatMap(g=>g.items);
+const dimensions=Array.from("RIASEC");
+check(rosterItems.length===30 && rosterItems.every(i=>nonblank(i.title) &&
+  Number.isInteger(i.id) && i.id>=0 && i.id<30 && dimensions.includes(i.code)) &&
+  new Set(rosterItems.map(i=>i.id)).size===30 &&
+  dimensions.every(code=>rosterItems.filter(i=>i.code===code).length===5));
+// A reference is a content link, not evidence of participation. L/R only
+// identify a relay within this group. The two new contexts have no source.
+for(const [group,{items}] of roster.groups.entries()){
+  check(new Set(items.map(i=>i.code)).size===6);
+  if(group<tasks.length){
+    const refs=new Map(tasks[group].options.map(o=>[o.activity_id,activityTags[o.activity_id]]));
+    for(const key of ["L","R"])refs.set(key,cfg.relay[group][key].code);
+    check(items.every(i=>refs.get(i.ref)===i.code));
+  } else check(items.every(i=>i.ref==="-"));
+}
+function rosterForm(values,draft=false){
+  check(Array.isArray(values) && values.length===30);
+  const result=Array.from(values);
+  check(result.every(v=>["0","1","2","3","4","skip"].includes(v) || (draft && v==="")));
+  return result;
+}
+export function rosterScores(values){
+  const answers=rosterForm(values);
+  return dimensions.map(code=>{
+    const selected=rosterItems.filter(i=>i.code===code).map(i=>answers[i.id]);
+    return selected.includes("skip")?null:selected.reduce((sum,x)=>sum+Number(x),0);
+  });
 }
 export function activityProfile(s) {
   const rows=Array.from("RIASEC",code=>({code,offered:[],seen:[],opened:[],chosen:[],finished:[]}));
@@ -472,7 +507,12 @@ function finish(s, why, end) {
   s.taskStatus = s.rounds.length === tasks.length && s.rounds.every((r) => r.status === "完成")
     ? "完成" : "中断";
   s.index = 0;
-  if (why !== "退出") enter(s, "review");
+  if (why !== "退出") {
+    s.rosterSeen=[];
+    s.forms.roster=Array(30).fill("");
+    enter(s,"roster");
+    s.rosterEntered=s.logs.at(-1).time;
+  }
 }
 function lock(s, text, missing) {
   s.text = text;
@@ -662,8 +702,27 @@ export function change(s, p, db) {
       record();
       if (++s.practice === 5) enter(s, "task");
     }
+  } else if (a === "rosterShown") {
+    at("roster");
+    check(Number.isInteger(p.group) && p.group>=0 && p.group<roster.groups.length);
+    if(s.rosterSeen.includes(p.group))return;
+    s.rosterSeen.push(p.group);
+    log(s,"roster_shown");
+    s.logs.at(-1).group=p.group;
+  } else if (a === "form" && stage === "roster") {
+    s.forms.roster=rosterForm(p.values,true);
+    log(s,"roster_draft",who);
+  } else if (a === "roster") {
+    at("roster");
+    check(!s.rosterValues);
+    const values=rosterForm(p.values);
+    s.rosterScores=rosterScores(values);
+    s.rosterValues=values;
+    log(s,"roster_submitted",who);
+    s.rosterSubmitted=s.logs.at(-1).time;
+    enter(s,"review");
   } else if (a === "ready") {
-    check(times[stage] && !s.clock);
+    check(["task","review","reflection"].includes(stage) && times[stage] && !s.clock);
     s.clock = n;
     s[stage + "Start"] ??= n;
     s.deadline = n + times[stage] * 1000;
@@ -932,6 +991,7 @@ export function view(s) {
     ...(["review","compare","takeaway"].includes(stage) ? {
       // Retain the browser's original 1–5 codes. Only scoring uses 0–4.
       profile:activityProfile(s), ratings:s.baseline, scores:s.scores,
+      rosterValues:s.rosterValues, rosterScores:s.rosterScores,
     } : {}),
     ...(["compare","takeaway"].includes(stage) ? {
       insights:s.insights,
@@ -939,6 +999,7 @@ export function view(s) {
       presented:!!(stage==="compare"?s.comparison[s.insights.length]:s.takeaway).shownAt,
       cards:completeCards(s).map(({value,reason,judged,jShown,...card})=>card),
     } : {}),
+    ...(stage === "roster" ? {cards:completeCards(s),cardCount:completeCards(s).length,rosterSeen:s.rosterSeen} : {}),
     ...(stage === "review"
       ? { cards: s.cards }
       : stage === "reflection"

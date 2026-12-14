@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
-import { activityTags, activityProfile, decisionEvents, decisionSource, labs, cfg, reasonCues, everydayWork, workSummaries, rules, release, paperMode, times, shuffle, check, iso } from "./engine.mjs";
+import { activityTags, activityProfile, decisionEvents, decisionSource, labs, cfg, roster, rosterScores, reasonCues, everydayWork, workSummaries, rules, release, paperMode, times, shuffle, check, iso } from "./engine.mjs";
 const headers = fileURLToPath(new URL("headers", import.meta.url)),
   src = cfg.source_status;
 // Freeze field order and destinations together with the running application.
@@ -15,10 +15,10 @@ for (const folder of readdirSync(headers, {withFileTypes:true}).filter(d=>d.isDi
     schema.push([name, file.slice(0,-4), line]);
   }
 }
-check(schema.length === 20 && new Set(schema.map(([,key]) => key)).size === 20 &&
+check(schema.length === 22 && new Set(schema.map(([,key]) => key)).size === 22 &&
   schema.filter(([name])=>!name.startsWith("受限/")).length===16 &&
-  ["活动选择","决策对照","兴趣对照","接力决策"].every(key=>schema.some(([name])=>name==="受限/"+key+".csv")));
-const guideVersion="P8-guided-04";
+  ["活动选择","决策对照","兴趣对照","接力决策","排班选择","排班计分"].every(key=>schema.some(([name])=>name==="受限/"+key+".csv")));
+const guideVersion="P9-guided-04";
 const eventFor=new Map(cfg.tasks.flatMap(t=>t.options.map(o=>[o.activity_id,t.event_id])));
 schema.sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
 export const schemaHash = createHash("sha256").update(JSON.stringify(schema)).digest("hex");
@@ -70,6 +70,9 @@ function textLength(text) {
 }
 const cell = (v) => {
   let t = String(v ?? "");
+  // Literal "-" is the roster's no-reference code. Retain it exactly while
+  // still escaping every nontrivial formula-like prefix in spreadsheet copies.
+  if (t==="-") return '"-"';
   return (
     '"' + (/^\s*[=+@-]/.test(t) ? "'" : "") + t.replaceAll('"', '""') + '"'
   );
@@ -315,7 +318,7 @@ export function exportAll(dir, list, p, blind, build) {
         c.seq[0],
         c.seq.at(-1),
         c.actor,
-        "card-4.2-P8",
+        "card-4.2-P9",
         c.seq.join("|"),
         c.jShown,
         c.judged,
@@ -390,7 +393,33 @@ export function exportAll(dir, list, p, blind, build) {
         shown?"是":"否",shown?.seq,shown?.time,shown?.detail,shown?.relayMs,r.relayActiveMs,
         switches.length,switches.map(e=>e.seq).join("|"),switches.map(e=>e.time).join("|"));
     }
-    // P8 prompts before the independent response. Only committed comparison
+    // Roster assignment is a separate, prompted choice. A screen rendering
+    // signal is not evidence of reading. Draft values never count as answers.
+    const rosterState=!s.rosterEntered?"未进入":!s.rosterSubmitted?"未提交":"已提交";
+    const submitted=logs.find(e=>e.event_type==="roster_submitted");
+    check(submitted?.time===s.rosterSubmitted && !!submitted===!!s.rosterValues);
+    const totals=submitted?rosterScores(s.rosterValues):null;
+    let order=0;
+    for(const [group,page] of roster.groups.entries()){
+      const shown=logs.find(e=>e.event_type==="roster_shown" && e.group===group);
+      for(const [pos,item] of page.items.entries()){
+        const raw=s.rosterValues?.[item.id];
+        add("排班选择",id,s.build,s.config,roster.version,arm,item.id,item.code,
+          ++order,group+1,pos+1,page.title,item.title,cfg.tasks[group]?.event_id,item.ref,
+          s.rosterEntered,shown?.seq,shown?.time,
+          submitted?.seq,s.rosterSubmitted,raw==="skip"?"跳过":rosterState,raw);
+      }
+    }
+    for(const [d,code] of Array.from("RIASEC").entries()){
+      const ids=roster.groups.flatMap(g=>g.items.filter(x=>x.code===code).map(x=>x.id));
+      const skipped=ids.filter(k=>s.rosterValues?.[k]==="skip");
+      check(!totals || totals[d]===s.rosterScores[d]);
+      add("排班计分",id,s.build,s.config,roster.version,arm,code,ids.join("|"),
+        submitted?ids.length-skipped.length:"",skipped.join("|"),
+        !submitted?rosterState:skipped.length?"有跳过未计分":"已计分",totals?.[d],
+        s.rosterEntered,s.rosterSubmitted,atReview,s.stage);
+    }
+    // P9 prompts before the independent response. Only committed comparison
     // choices enter this table. Never add them to the blind scoring packet.
     s.comparison?.forEach((row,i)=>{
       const c=s.cards.find(card=>card.id===row.cardId);
@@ -445,7 +474,15 @@ export function exportAll(dir, list, p, blind, build) {
     statsNote: "锁分由两名人工盲评者与裁决员另行登记。平台未接入评分表，锁分数未知。",
     build,
     config: cfg.config_version,
-    tasks: cfg.tasks, relay:cfg.relay,
+    tasks: cfg.tasks, relay:cfg.relay, roster,
+    rosterDesign:{
+      version:roster.version,stage:"roster",sources:["受限/排班选择.csv","受限/排班计分.csv"],
+      order:"主任务与可选接力结束后，04 回看前，独立的排班环节不设倒计时。题号按配置 id 从 0 起，显示顺序、组次和组内位置从 1 起。展示信号指该组首次回报，不能推断已阅读。",
+      references:"1–3 组按来源事件关联工作内容。K 编号指主活动，L、R 指该事件的左、右接力。4–5 组为新情境，参考码为 -。关联不表示参与者做过这项工作。",
+      timing:"每个已分配场次列出所有题与六个分类。进入和提交按服务器时点记录。未进入、未提交、主动跳过与选择 0 分开。未提交的草稿不作答卷。",
+      score:"每项保留原码 0、1、2、3、4 或 skip。按题目 code 在 RIASEC 各类中求和，每类 5 项。存在 skip 仅该类留空，不补值。五项均为 0 时计 0。",
+      scope:"记录排班选择。不同于任务实际操作和先前问卷，不推断稳定兴趣或能力，不改写问卷、主活动、05 独立写作评分或盲评材料。"
+    },
     relayDesign:{
       version:guideVersion,source:"受限/接力决策.csv",
       scope:"每个已结束事件一行。主活动结果展示信号表示两项接力可选，选项按配置列出，未提供时不可当作曝光。未选不代表拒绝。分给队友只说明分工，不能推定执行或结果。",
@@ -459,7 +496,7 @@ export function exportAll(dir, list, p, blind, build) {
     programSha256: release?.program,
     schemaSha256: schemaHash,
     screening,
-    reviewDesign:{version:"P8",
+    reviewDesign:{version:"P9",
       timeline:"04 同时列出三个地点，初次展开第一条已确认的经历。可切换、前后翻看或直接结束。操作步骤随图片查看。看到地点不代表展开记录，展开不代表阅读。",
       examples:everydayWork, timelineSummaries:workSummaries,
       exampleRule:"04、06 的现实例子为统一的类比材料。只在该活动三步均已确认时显示，不是参与者经历、职业推荐或类型分数。",
@@ -468,7 +505,7 @@ export function exportAll(dir, list, p, blind, build) {
       scoresVisible:["review","compare","takeaway","judgment"],order:"RIASEC",
       interpretation:"两组共同的工作内容与本人问卷自评。判断时再次展示自评，仅代表信息可用，不能推定学生已阅读、采纳或自发联想到问卷。"},
     guidedComparison:{
-      version:"P8",promptVersion:guideVersion,stages:["compare","takeaway"],source:"受限/兴趣对照.csv",
+      version:"P9",promptVersion:guideVersion,stages:["compare","takeaway"],source:"受限/兴趣对照.csv",
       scope:"04 事实回看退出或计时结束后，05 独立写作计时前提供。每段已确认三步的经历占一行，按发生顺序排列。没有完整经历时跳过两页，日志记 comparison_unavailable。",
       timing:"可用时间表示服务端开放。展示信号来自页面绘制回报，不能推定阅读或理解。总结时点按场次重复，统计时按会话码去重。",
       codes:{link:["same","different","depends","unclear","unrelated"],aspect:["a","b","neither","unsure"],next:["yes","maybe","no"]},
@@ -482,7 +519,7 @@ export function exportAll(dir, list, p, blind, build) {
       scores:"问卷六维得分只来自每类五道问卷题，按原始 1–5 减 1 后相加。活动选择表沿用单一主活动分类，供后台追溯。同一次工作可涉及多类内容。学生页的线索不按次数累计兴趣分。",
       selection:"活动按编号去重。提供、可见、打开分别取 available、visible、open。选定按事件结束形成的确认卡计数，完成须三步有据。当前未结束的任务不纳入已结算选择。分母只含该类有提供且该事件有确认卡的机会。分母为零不算比例。",
       decisions:"每张确认卡列出活动、方案、应对三个位置，未作决定留空。方案和应对只描述做法，不计入选择次数。切换信号可重复，指向原决定日志，未切换不证明未读。",
-      timing:"04 回看时长沿用图文回看计时，另见兴趣对照表的对照与总结时刻。05 计时和答卷单独保存，解释为共同提示后的独立写作。不得与 P6、P7 合并或解释为自发发现。",
+      timing:"04 回看时长沿用图文回看计时，另见兴趣对照表的对照与总结时刻。05 计时和答卷单独保存，解释为共同提示后的独立写作。不得与 P6、P7、P8 合并或解释为自发发现。",
     },
     measurementNote: "任务秒是各事件有效时长之和，逐次开始至结束，扣除暂停。仅为已确认的活动生成事实卡。完成不代表结果已呈现，见受限日志 rounds.displayed。",
     rules,

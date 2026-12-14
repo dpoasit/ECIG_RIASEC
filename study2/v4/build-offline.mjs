@@ -26,7 +26,7 @@ const example={workSummaries,workActivities,everydayWork,activityTags,ratings,sc
 const forms=read("forms.js");
 const recap=forms.slice(forms.indexOf("function recapPicture("),forms.indexOf("function research("));
 assert(recap.includes("function review()")&&recap.includes("function takeawayPage()"));
-const config = JSON.stringify({example,docs:{items,choices},source:"SYNTHETIC",tasks:cfg.tasks,relay:cfg.relay,labs,times:cfg.timing_demo_only_seconds})
+const config = JSON.stringify({example,roster:data("roster"),docs:{items,choices},source:"SYNTHETIC",tasks:cfg.tasks,relay:cfg.relay,labs,times:cfg.timing_demo_only_seconds})
   .replaceAll("<","\\u003c");
 
 const index = read("index.html");
@@ -47,13 +47,13 @@ const js = name => {
     source = (source.slice(0,start) + source.slice(end))
       .replace(/任务预览 v[\d.]+/, "任务预览 "+label)
       .replaceAll("location.replace('/')", "location.reload()")
-      .replace("并进入回看吗", "并结束预览吗")
+      .replace("并结束预览吗", "并进入分工吗")
       .replace("阅读期间计时继续。","")
       .replace("  previewMode=true;","  if(!voyage.length)trialCards=[];previewMode=true;")
       .replace("'SCENARIO':'GAME',s.eventIndex,s.voyage)","'SCENARIO':'GAME',s.eventIndex)")
       .replace("点一项就接手，另一项交给同伴。仍用本段剩余时间。","点一项就接手，另一项交给同伴。");
   }
-  if(name==="stations.js")source=source.replace('仍用本段剩余时间。','').replace("结束预览","回看试玩");
+  if(name==="stations.js")source=source.replace('仍用本段剩余时间。','').replace("结束预览","去分工");
   assert.doesNotMatch(source, /<\/script|\bfetch\(|\b(?:localStorage|sessionStorage|XMLHttpRequest|indexedDB|WebSocket)\b/i);
   return "<script>\n"+source+"\n</script>";
 };
@@ -110,15 +110,15 @@ function trialEnd(){
       if(item.activity_id===o.activity_id)row.chosen.push(o.activity_id);
     }
   }
-  s={stage:"review",arm:s.arm,index:0,cards:trialCards,profile,scores:c.example.scores,ratings:c.example.ratings,insights:[]};
+  s={stage:"roster",arm:s.arm,index:0,cards:trialCards,profile,scores:c.example.scores,ratings:c.example.ratings,insights:[]};
   showTrial();
 }
 function showTrial(){
   data={};
   document.body.className=s.stage;
   $("foot").innerHTML=btn("返回试玩首页","location.reload()");
-  const head='<div class="trial-banner"><b>P8　离线试玩</b>　问卷分数是虚构示例，工作记录来自你刚完成的任务。此页不保存。</div>';
-  app.innerHTML=head+(s.stage==="review"?review():s.stage==="compare"?comparePage():takeawayPage());
+  const head='<div class="trial-banner"><b>P9　离线试玩</b>　问卷分数是虚构示例，工作记录来自你刚完成的任务。此页不保存。</div>';
+  app.innerHTML=head+(s.stage==="roster"?rosterPage():s.stage==="review"?review():s.stage==="compare"?comparePage():takeawayPage());
   const note=app.querySelector(".route-actions small");
   if(note)note.textContent="本页只回看做完三步的任务。切换选项不会改动试玩结果。";
   if($("endTakeaway")){
@@ -135,6 +135,17 @@ function act(action,p={}){
       rememberTrial();
     }
     return previewAct(action,p);
+  }
+  if(s.stage==="roster"){
+    if(action==="roster"){
+      s.rosterValues=p.values.slice();
+      s.rosterScores=Array.from("RIASEC",code=>{
+        const values=c.roster.groups.map(g=>p.values[g.items.find(j=>j.code===code).id]);
+        return values.includes("skip")?null:values.reduce((a,b)=>a+Number(b),0);
+      });
+      s.stage="review";showTrial();
+    }
+    return;
   }
   if(action==="write"&&s.stage==="review"){s.stage="compare";showTrial();}
   else if(action==="compare"&&s.stage==="compare"&&p.cardId===s.cards[s.index].id){
@@ -159,7 +170,7 @@ app.innerHTML='<div class="opening"><div class="poster" aria-hidden="true">'+
   '<h1>潮汐方舟</h1><p>今天傍晚，方舟要离开这座海港。<br>修好主灯，装上补给，告诉接班的人该怎么走。</p>'+
   '<div class="peek">'+btn("预览游戏组","preview('GAME')","launch")+btn("预览情境组","preview('SCENARIO')","quick")+
   '</div></div><div class="routeLine">'+course.map((p,i)=>'<span><i>0'+(i+1)+'</i>'+p+'</span>').join('<em></em>')+'</div></div>'+
-  '<div class="shortcuts"><div><b>仅供试玩</b><p>做完一段就能回看刚才的选择，问卷用虚构示例。跳关、切换组别或关闭会清空记录。</p></div>'+
+  '<div class="shortcuts"><div><b>仅供试玩</b><p>做完一段可试分工和回看。问卷用虚构示例。跳关、切换组别或关闭会清空记录。</p></div>'+
   '<small>SYNTHETIC　/　${build.slice(0,12)}</small></div>';
 </script></body></html>`;
 // A standalone clone can build the same preview without the research workspace.

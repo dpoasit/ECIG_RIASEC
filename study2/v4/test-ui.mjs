@@ -11,6 +11,29 @@ import assert from 'node:assert/strict';
 import {solveStation,decide} from './station-qa.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const ids=JSON.parse(readFileSync(new URL('config.json',import.meta.url))).tasks.map(t=>t.options.map(o=>o.activity_id));
+const roster=JSON.parse(readFileSync(new URL('roster.json',import.meta.url),'utf8'));
+const jobs=roster.groups.flatMap(g=>g.items);
+const dutyLabels=['交给同伴','我帮一点','各做一半','我多做些','我全包','跳过'];
+assert.deepEqual(jobs.map(it=>it.id).sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i));
+assert.deepEqual(roster.groups.map(g=>g.items.length),[6,6,6,6,6]);
+// The totals are independent test oracles. Include a valid zero and skipped
+// answers so null, zero, scaled scores and swapped dimensions cannot pass.
+function rosterCase(num){
+ const totals=[
+   [0,4,8,12,16,20], [17,null,1,11,12,7], Array(6).fill(null),
+   [6,18,11,14,2,16], Array(6).fill(0), [13,4,15,null,10,1]
+ ][num];
+ const values=Array(30);
+ for(const [d,code] of [...'RIASEC'].entries()){
+   const rows=jobs.filter(it=>it.code===code);
+   assert.equal(rows.length,5);
+   rows.forEach(({id},k)=>{
+     const missing=totals[d]===null&&(num===2||k===2);
+     values[id]=missing?'skip':String(Math.floor(((totals[d]??13)+k)/5));
+   });
+ }
+ return {values,totals};
+}
 const paper=process.argv.includes('--paper');
 const tmp=mkdtempSync(join(tmpdir(),paper?'HCII-SYNTHETIC-paper-':'HCII-v4-UI-'));
 async function privatePort(){
@@ -39,18 +62,82 @@ const typeLabels=['实际型','研究型','艺术型','社会型','企业型','�
 const reasonFor=(num,k)=>'SYNTHETIC 回看保留测试 '+num+'-'+k;
 const p4Elements='.journey,.journey-stop,.real-example,.reason-cues';
 const p6Elements='#saveCompare,#skipCompare,#takeaway,#endTakeaway,button[data-link],button[data-aspect],button[data-next]';
-const p7Elements='.sideProfile,.branch-panel,.fork-content';
+const p7Elements='.sideProfile,.branch-panel,.fork-content,.roster-board,#rosterPrev,#rosterNext';
 const relayControls='.relay-work,button[data-relay],button.relay-go';
 const patternFor=variant=>variant?['R','L',null]:['L','R','L'];
 function plainActivityText(text){
- // Raw questionnaire scores are still legitimate, e.g. 10 / 20.
- assert.doesNotMatch(text,/[+＋]\s*1(?!\d)|(?<!\d)0\s*(?:次|[/／]\s*[12](?!\d))/);
+ // A decision may add one point to the roster. A game action must never
+ // increment the score and a real zero out of twenty is not missing.
+ assert.doesNotMatch(text,/[+＋]\s*1\s*次|(?<!\d)0\s*(?:次|[/／]\s*[12](?!\d))/);
 }
 async function noGuidance(page){
  assert.equal(await page.locator(p6Elements).count(),0);
  assert.equal(await page.locator(p7Elements).count(),0);
  assert.equal(await page.locator(relayControls).count(),0);
- assert(await page.evaluate(()=>['ratings','insights','profile'].every(k=>s[k]===undefined)));
+ assert(await page.evaluate(()=>['ratings','insights','profile','rosterValues','rosterScores'].every(k=>s[k]===undefined)));
+}
+async function runRoster(page,num,save){
+ const {values}=rosterCase(num);
+ const draft=Array(30).fill('');
+ const board=page.locator('.roster-board');
+ const button=(id,value)=>board.locator('[data-job="'+id+'"] button[data-value="'+value+'"]');
+ const jobIds=async()=>board.locator('[data-job]:visible').evaluateAll(rows=>rows.map(row=>Number(row.dataset.job)));
+ const groupReady=async group=>{
+   await board.locator('[data-job="'+roster.groups[group].items[0].id+'"]').waitFor();
+   await page.waitForFunction(group=>s.stage==='roster'&&s.rosterSeen.includes(group),group);
+   assert.deepEqual(await jobIds(),roster.groups[group].items.map(it=>it.id));
+   assert.equal(await page.locator('.sideProfile,.profileRow,#draft').count(),0);
+   assert(await page.evaluate(()=>!s.scores&&!s.ratings&&!s.rosterScores&&!s.rosterValues));
+ };
+ await board.waitFor();
+ assert.deepEqual(await page.evaluate(()=>c.roster),roster);
+ assert.deepEqual(await page.evaluate(()=>s.form),draft);
+ assert.equal(await page.evaluate(()=>s.cards.length),num>=4?0:3);
+ assert(await page.evaluate(()=>s.cards.every(card=>card.work)));
+ for(const [group,{items}] of roster.groups.entries()){
+   await groupReady(group);
+   if(group===0&&num===0){
+     await page.locator('#rosterNext').click();
+     assert.deepEqual(await jobIds(),items.map(it=>it.id));
+     assert((await page.locator('#dutyLeft').innerText()).includes('跳过'));
+   }
+   if(group===1&&num===0){
+     await page.locator('#rosterPrev').click();
+     await groupReady(0);
+     assert.deepEqual(await page.evaluate(()=>s.form),draft);
+     await page.locator('#rosterNext').click();
+     await groupReady(1);
+   }
+   const shown=await board.innerText();
+   for(const [k,{id,title}] of items.entries()){
+     assert(shown.includes(title));
+     assert.equal(await board.locator('[data-job="'+id+'"] button[data-value]').count(),6);
+     const value=values[id];
+     await button(id,value).click();
+     assert.equal(await button(id,value).getAttribute('aria-pressed'),'true');
+     draft[id]=value;
+     await page.waitForFunction(({id,value})=>s.form?.[id]===value,{id,value});
+     if(group===1&&k===0&&num<4){
+       // Reopening must restore the first incomplete page, and keep both
+       // the previous group's answers and the one just selected here.
+       await page.reload();
+       await groupReady(group);
+       assert.deepEqual(await page.evaluate(()=>s.form),draft);
+       assert.equal(await button(id,value).getAttribute('aria-pressed'),'true');
+       if(num===0){
+         await page.setViewportSize({width:1198,height:690});
+         await save('roster-small');
+         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+         await page.setViewportSize({width:1366,height:768});
+       }
+     }
+   }
+   assert.deepEqual(await page.evaluate(()=>s.form),draft);
+   if(!group&&num<2)await save('roster-'+num);
+   await page.locator('#rosterNext').click();
+ }
+ await page.waitForFunction(()=>s.stage==='review'&&s.deadline);
+ assert.equal(await board.count(),0);
 }
 async function checkSideProfile(page,num){
  plainActivityText(await page.locator('#app').innerText());
@@ -60,7 +147,19 @@ async function checkSideProfile(page,num){
  assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.code)),[...'RIASEC']);
  const shown=await rows.locator('.selfNum').allTextContents();
  assert.deepEqual(shown.map(v=>Number(v.match(/\d+/)?.[0])),expectedScores(num));
- for(const text of await rows.allInnerTexts())assert.doesNotMatch(text,/(?:^|\s)0(?:$|\s)/);
+ const {values,totals}=rosterCase(num);
+ const secondary=await rows.locator('.taskNum').allTextContents();
+ assert.deepEqual(secondary.map(v=>v.replace(/\s/g,'')),totals.map(n=>n===null?'未计分':n+'/20'));
+ assert.deepEqual(await page.evaluate(()=>s.rosterValues),values);
+ assert.deepEqual(await page.evaluate(()=>s.rosterScores),totals);
+ const lines=await rows.evaluateAll(nodes=>nodes.map(row=>[...row.querySelectorAll('.source-list li')].map(li=>li.textContent.trim())));
+ for(const [d,code] of [...'RIASEC'].entries()){
+   const expected=jobs.filter(it=>it.code===code).map(({title,id})=>{
+     const value=values[id];
+     return title+dutyLabels[value==='skip'?5:Number(value)]+(value==='skip'?'':' · '+value+' 分');
+   });
+   assert.deepEqual(lines[d],expected);
+ }
  const snap=await page.evaluate(()=>({
    profile:s.profile,ratings:s.ratings,
    chosen:s.cards.map(c=>c.activity_id).sort(),finished:s.cards.filter(c=>c.work).map(c=>c.activity_id).sort()
@@ -73,7 +172,7 @@ async function checkSideProfile(page,num){
  return snap.profile;
 }
 async function inspectBranches(page,relay,shot){
- const original=()=>page.evaluate(()=>[s.stage,s.deadline,s.profile,s.cards.map(c=>[c.facts,c.relay])]);
+ const original=()=>page.evaluate(()=>[s.stage,s.deadline,s.profile,s.rosterValues,s.rosterScores,s.cards.map(c=>[c.facts,c.relay])]);
  const before=await original();
  const points=['plan','change','activity'];
  if(relay.pick)points.push('relay');
@@ -85,7 +184,28 @@ async function inspectBranches(page,relay,shot){
    await content.waitFor();
    const text=(await content.innerText()).trim();
    assert(text&&!/undefined|NaN|\[object Object\]/.test(text));
+   assert.equal(await content.locator('.fork-option.actual small').innerText(),'当时选了');
+   assert.deepEqual(await content.locator('.fork-option:not(.actual) small').allInnerTexts(),Array(point==='activity'?3:1).fill('另一种做法'));
    plainActivityText(text);
+   const impact=await content.evaluate((el,point)=>{
+     const card=s.cards.find(row=>row.id===el.closest('[data-episode]').dataset.episode);
+     const index=c.tasks.findIndex(t=>t.event_id===card.event_id);
+     return [...el.querySelectorAll('.duty-impact')].map(node=>{
+       const option=node.closest('.fork-option');
+       const title=option?.querySelector('strong').textContent;
+       const ref=point==='activity'?c.tasks[index].options.find(o=>o.title===title).activity_id
+         :point==='relay'?['L','R'].find(key=>c.relay[index][key].title===title):card.activity_id;
+       return {index,ref,label:node.querySelector('span').textContent,score:node.querySelector('b').textContent};
+     });
+   },point);
+   assert.equal(impact.length,point==='activity'?4:point==='relay'?2:1);
+   for(const {index,ref,label,score} of impact){
+     const item=roster.groups[index].items.find(job=>job.ref===ref);
+     assert(item);
+     const v=before[3][item.id];
+     assert.equal(label,'下趟 · '+dutyLabels[v==='skip'?5:Number(v)]);
+     assert.equal(score,typeLabels['RIASEC'.indexOf(item.code)]+' '+(v==='skip'?'未计分':'+'+v));
+   }
    contents.add(text);
    if(shot)await shot(point);
    assert.deepEqual(await original(),before);
@@ -163,6 +283,8 @@ async function compareAndSummarize(page,{num,variant,arm,reviewed,save,profile})
    assert.deepEqual(snapshot.ids,reviewed.map(c=>c.id));
    assert.deepEqual(snapshot.scores,expectedScores(num));
    assert.deepEqual(snapshot.ratings,responses(num));
+   assert.deepEqual(await page.evaluate(()=>s.rosterValues),rosterCase(num).values);
+   assert.deepEqual(await page.evaluate(()=>s.rosterScores),rosterCase(num).totals);
    assert.deepEqual(await page.evaluate(()=>s.profile),profile);
    assert.deepEqual(snapshot.answers,expected);
    assert(!snapshot.privateText);
@@ -379,6 +501,22 @@ async function verifyPaperDatabase(dir,build){
      assert(slots.some(slot=>slot.person===r.person && slot.arm===r.arm));
      assert.deepEqual(r.baseline,responses(receipt.num));
      assert.deepEqual(r.scores,expectedScores(receipt.num));
+     const {values,totals}=rosterCase(receipt.num);
+     assert.deepEqual(r.rosterValues,values);
+     assert.deepEqual(r.rosterScores,totals);
+     assert.deepEqual(r.rosterSeen.slice().sort((a,b)=>a-b),[...roster.groups.keys()]);
+     const order=['enter_roster','roster_submitted','enter_review'].map(type=>{
+       const matched=r.logs.filter(e=>e.event_type===type);
+       assert.equal(matched.length,1);return matched[0];
+     });
+     assert(order[0].seq<order[1].seq&&order[1].seq<order[2].seq);
+     assert.equal(r.rosterEntered,order[0].time);
+     assert.equal(r.rosterSubmitted,order[1].time);
+     assert(Date.parse(r.rosterSubmitted)>=Date.parse(r.rosterEntered));
+     assert(Date.parse(r.rosterSubmitted)<=r.reviewStart);
+     const exposure=r.logs.filter(e=>e.event_type==='roster_shown');
+     assert.deepEqual(exposure.map(e=>e.group),r.rosterSeen);
+     assert(exposure.every(e=>e.stage==='roster'&&e.seq>order[0].seq&&e.seq<order[1].seq));
      assert.equal(r.rounds.filter(t=>t.displayed).length,3);
      assert.equal(r.cards.filter(c=>c.shown&&c.judged&&c.value==='仍不确定').length,3);
      assert.deepEqual(r.cards.map(c=>c.example),receipt.examples);
@@ -497,7 +635,7 @@ try{
      page.once('dialog',d=>d.accept());
      await click('提前结束本段');
    }
-   await page.waitForFunction(()=>s.stage==='review'&&s.deadline);
+   await runRoster(page,num,save);
    assert.equal(await page.evaluate(()=>s.cards.length),partial?1:0);
    assert(await page.evaluate(()=>s.cards.every(c=>!c.work)));
    await checkSideProfile(page,num);
@@ -571,6 +709,7 @@ try{
  if(!variant&&i===2)await save(arm+'-result');
  relays.push(await runRelay(page,{arm,variant,i,save}));
  }
+ await runRoster(page,num,save);
  await page.waitForSelector('.sideProfile');
  assert.deepEqual(await page.evaluate(()=>s.cards.map(card=>card.relay)),relays);
  assert.equal(await page.locator('.record').count(),3);
@@ -692,11 +831,11 @@ try{
  assert.deepEqual(arms,{GAME:2,SCENARIO:2});assert.deepEqual(errors,[]);
  if(paper){
    await verifyPaperDatabase(dir,build);
-   console.log('SYNTHETIC PAPER UI PASS · SQLite 4 complete sessions, 2+2, 120 answers, 12 cards, 10 relays, 2 direct advances, 4 locked texts, 4 evaluations, 12 comparisons, 4 summaries');
+   console.log('SYNTHETIC PAPER UI PASS · SQLite 4 complete sessions, 2+2, 120 ratings, 120 roster entries including skips, 12 cards, 10 relays, 2 direct advances, 4 locked texts, 4 evaluations, 12 comparisons, 4 summaries');
  }else console.log('SYNTHETIC UI PASS',arms);
  const edges=await Promise.allSettled([4,5].map(walkthrough));
  for(const r of edges)if(r.status==='rejected')console.error(paper?brief(r.reason):r.reason);
  assert(edges.every(r=>r.status==='fulfilled'));
  assert.deepEqual(errors,[]);
- console.log('SYNTHETIC UI PASS · 2 additional sessions, no activity and interrupted activity, both bypassed guidance');
+ console.log('SYNTHETIC UI PASS · 2 additional sessions, no activity and interrupted activity, both completed roster then bypassed comparison');
 }finally{await browser?.close();child.kill()}

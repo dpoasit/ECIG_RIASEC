@@ -13,7 +13,18 @@ const paper=process.argv.includes("--paper");
 if (paper) Object.assign(process.env,{S2_TEST:"1",S2_PAPER_TEST:"1"});
 const { fresh, read, change, tick, view, cfg, rehearsalScores } = await import("./engine.mjs");
 
-const {labs}=await import("./engine.mjs");
+const {labs,roster,rosterScores,activityTags}=await import("./engine.mjs");
+const assignedItems=roster.groups.flatMap(g=>g.items);
+const allZero=Array(30).fill("0"),allSkipped=Array(30).fill("skip");
+const shiftValues=assignedItems.reduce((a,{id,code})=>{
+  a[id]=String(Math.min(4,"RIASEC".indexOf(code)));
+  return a;
+},[]);
+const skipItem=assignedItems.find(i=>i.code==="S").id;
+shiftValues[skipItem]="skip";
+assert.deepEqual(rosterScores(shiftValues),[0,5,10,null,20,20]);
+assert.deepEqual(rosterScores(allSkipped),Array(6).fill(null));
+assert.deepEqual(rosterScores(allZero),Array(6).fill(0));
 const answers=Object.fromEntries(Object.keys(labs).map(id=>[id,labs[id].routes.AX.steps.map(k=>k.valid)]));
 const root = mkdtempSync(join(tmpdir(), "HCII1103-SYNTHETIC-"));
 const sample = '=虚构，"比较"\n第二行,中文';
@@ -26,6 +37,37 @@ const studyEvent = i => cfg.tasks[i];
 const activity = (i, j) => studyEvent(i).options[j].activity_id;
 const committed = (s, id) => s.logs.filter(e => e.event_type === "confirm" && e.activity_id === id);
 const stats = { source: "SYNTHETIC", started: new Date().toISOString() };
+// Check each origin against the actual activity and relay options. Perturb
+// exactly one ID, then require all five other totals to remain unchanged.
+function verifyRoster(){
+  const dims=Array.from("RIASEC");
+  const audit={version:roster.version,main:0,relay:0,new:0,perturbations:0,skips:0,mapping:[]};
+  assert.equal(roster.groups.length,5);
+  assert.deepEqual(assignedItems.map(x=>x.id).sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i));
+  for(const [group,{items}] of roster.groups.entries()){
+    assert.deepEqual(items.map(i=>i.code).sort(),[...dims].sort());
+    if(group<3)assert.deepEqual(items.map(i=>i.ref).sort(),
+      [...cfg.tasks[group].options.map(o=>o.activity_id),"L","R"].sort());
+    for(const {id,ref,code} of items){
+      const trace=[group+1,id,ref,code].join(":");
+      audit.mapping.push(trace);
+      if(group>=3){assert.equal(ref,"-",trace);audit.new++;}
+      else if(["L","R"].includes(ref)){assert.equal(code,cfg.relay[group][ref].code,trace);audit.relay++;}
+      else {assert.equal(code,activityTags[ref],trace);audit.main++;}
+      for(const value of [1,2,3,4]){
+        const values=allZero.with(id,String(value));
+        assert.deepEqual(rosterScores(values),dims.map(d=>d===code?value:0),trace+" "+value);
+        audit.perturbations++;
+      }
+      const skipped=Array(30).fill("4").with(id,"skip");
+      assert.deepEqual(rosterScores(skipped),dims.map(d=>d===code?null:20),trace+" skip");
+      audit.skips++;
+    }
+  }
+  assert.deepEqual([audit.main,audit.relay,audit.new,audit.perturbations,audit.skips],[12,6,12,120,30]);
+  return audit;
+}
+stats.rosterAudit=verifyRoster();
 assert.deepEqual(rehearsalScores(baseline), Array(6).fill(10));
 assert.equal(rehearsalScores(Array(30).fill("1")), null);
 
@@ -36,8 +78,16 @@ function checkProjection(state,scores) {
     assert(Array.isArray(state.helpAnswers) && state.helpAnswers.length<=2);
     assert(!state.helpDisplayed || state.helpAnswers.length===2);
   } else assert(!("helpPick" in state || "helpAnswers" in state || "helpDisplayed" in state));
+  if(!state.paused && state.stage==="roster"){
+    assert.equal(state.deadline,null);
+    assert.equal(state.form.length,30);
+    assert(Array.isArray(state.rosterSeen));
+    assert(state.cards.every(c=>c.work));
+    assert(!state.scores && !state.ratings && !state.profile);
+  } else assert(!("rosterSeen" in state));
   const guided=!state.paused && ['compare','takeaway'].includes(state.stage);
   if(guided||(!state.paused && state.stage==="review")) {
+    assert.deepEqual(rosterScores(state.rosterValues),state.rosterScores);
     assert.deepEqual(rehearsalScores(state.ratings),scores);
     assert.equal(state.profile.map(row=>row.code).join(""),"RIASEC");
     for(const row of state.profile){
@@ -45,7 +95,8 @@ function checkProjection(state,scores) {
         assert(row[k].every(id=>row.offered.includes(id)));
       assert(row.finished.every(id=>row.chosen.includes(id)));
     }
-  } else assert(!("profile" in state) && !("ratings" in state));
+  } else assert(!("profile" in state) && !("ratings" in state) &&
+    !("rosterValues" in state) && !("rosterScores" in state));
   if(guided) {
     assert(state.cards.length && state.cards.every(c=>c.work && !('reason' in c) && !('value' in c)));
     assert.equal(state.insights.length,state.index);
@@ -140,7 +191,37 @@ function edgeCases() {
       select(act,c);
       for (let step=0; step<3; step++){if(step===2){act("feedback");act("adapt",{value:"X"})}act("step",{step,answer:answers[c][step][0]});}
       expire(s);
+      assert.equal(s.stage,"roster");
+      assert.deepEqual(view(s).cards.map(card=>card.activity_id),[c]);
+      assert.deepEqual(view(s).form,Array(30).fill(""));
+      assert.throws(()=>act("ready"));
+      assert.throws(()=>act("write"));
+      assert.throws(()=>act("reviewVisible",{id:s.cards[0].id}));
+      for(const group of [null,[],0.1,"0",-1,roster.groups.length])
+        assert.throws(()=>act("rosterShown",{group}));
+      act("rosterShown",{group:0});act("rosterShown",{group:0});
+      assert.deepEqual(view(s).rosterSeen,[0]);
+      assert.equal(s.logs.filter(e=>e.event_type==="roster_shown").length,1);
+      const invalid=[undefined,null,{},[],Array(30),allZero.slice(1),[...allZero,"1"],
+        ...[null,false,"00",0,"5"," 4","x","0.0",["0"],{}].map(x=>allZero.with(4,x))];
+      for(const values of invalid)for(const name of ["form","roster"])
+        assert.throws(()=>act(name,{values}));
+      const draft=shiftValues.with(4,"");
+      act("form",{values:draft});
+      assert.deepEqual(view(s).form,draft);
+      assert.throws(()=>act("roster",{values:draft}));
+      now+=24*3600*1000;tick(s);
+      assert.equal(s.stage,"roster");
+      assert(!s.rosterValues && !s.rosterScores);
+      checkProjection(view({...s,paused:true}),s.scores);
+      act("roster",{values:shiftValues});
       assert.equal(s.stage,"review");
+      assert.deepEqual(s.rosterValues,shiftValues);
+      assert.deepEqual(view(s).rosterScores,[0,5,10,null,20,20]);
+      assert(!s.forms.roster && !s.clock && !s.deadline);
+      assert.throws(()=>act("form",{values:allZero}));
+      assert.throws(()=>act("roster",{values:allZero}));
+      assert.throws(()=>act("rosterShown",{group:0}));
       assert.equal(s.cards.length,2);
       assert(!s.cards[0].work && s.cards[1].work);
       assert.deepEqual(view(s).cards.map(c=>c.activity_id),[b,c]);
@@ -223,6 +304,9 @@ function edgeCases() {
       const {s,act}=start();
       for (let i=0; i<3; i++) { act("ready"); act("finish"); }
       assert.equal(s.cards.length,0);
+      assert.equal(s.stage,"roster");
+      act("roster",{values:allSkipped});
+      assert.deepEqual(view(s).rosterScores,Array(6).fill(null));
       act("ready"); act("write"); act("ready"); expire(s);
       assert.equal(s.stage,"experience");
       assert.equal(s.missing,"到时空白");
@@ -290,6 +374,9 @@ function edgeCases() {
         assert.deepEqual(s.rounds[i].relay,relay);
         if(i<2)assert.deepEqual(view(s).voyage[i].relay,relay);
       }
+      assert.equal(s.stage,"roster");
+      act("roster",{values:allZero});
+      assert.deepEqual(view(s).rosterScores,Array(6).fill(0));
       assert.equal(s.stage,"review");
       act("ready");
       assert.throws(()=>act("helpPick",{value:"L"}));
@@ -303,6 +390,7 @@ function edgeCases() {
     // Explicit refusal differs from an empty response.
     const {s,act}=start();
     for(let i=0;i<3;i++){act("ready");act("finish");}
+    act("roster",{values:allZero});
     act("ready");act("write");act("ready");act("submit",{skip:true,text:""});
     assert.equal(s.missing,"拒答");
     assert.equal(s.stage,"experience");
@@ -377,6 +465,7 @@ async function serve(single, run) {
     const pub=await api("config");
     assert.deepEqual(pub.tasks,cfg.tasks);
     assert.deepEqual(pub.relay,cfg.relay);
+    assert.deepEqual(pub.roster,roster);
     assert(!pub.answers && !pub.tools);
     for (const file of ["/","/scene.js","/stations.js","/stations.css","/ark.css"]) {
       const r = await fetch(base+file);
@@ -467,6 +556,25 @@ async function kiosk({session,api,keys}) {
   assert.equal(q.state.helpDisplayed,false);
   await q.act("finish");
   for(let i=1;i<3;i++){await q.act("ready");await q.act("finish");}
+  assert.equal(q.state.stage,"roster");
+  const partialRoster=shiftValues.with(7,"");
+  await q.act("rosterShown",{group:0});
+  await q.act("form",{values:partialRoster});
+  await fault("pause");await q.refresh();
+  assert(q.state.paused && !q.state.form);
+  await q.act("roster",{values:shiftValues},true);
+  await fault("resume");await fault("fault");await q.recover();
+  assert.deepEqual(q.state.form,partialRoster);
+  assert.deepEqual(q.state.rosterSeen,[0]);
+  const draftSnapshot=await api("export",{},keys.keeper);
+  const pendingRows=readFileSync(join(draftSnapshot.out,"受限","排班选择.csv"),"utf8")
+    .trim().split(/\r?\n/).filter(row=>row.includes(q.state.id));
+  assert.equal(pendingRows.length,30);
+  assert(pendingRows.every(row=>row.endsWith('"未提交",""')));
+  await q.act("roster",{values:shiftValues});
+  await q.recover();
+  assert.deepEqual(q.state.rosterScores,[0,5,10,null,20,20]);
+  assert.deepEqual(q.state.rosterValues,shiftValues);
   await q.act("ready");await q.act("write");
   const cardId=q.state.cards[0].id;
   await q.act("form",{cardId,values:{aspect:"a"}});
@@ -491,6 +599,15 @@ async function kiosk({session,api,keys}) {
   assert.equal(relayRows.length,3);
   assert(relayRows[0].includes('"完成一步"') && !relayRows[0].includes(cfg.relay[0].R.result));
   assert(relayRows.slice(1).every(row=>row.includes('"未提供"')));
+  const rosterRows=readFileSync(join(partial.out,"受限","排班选择.csv"),"utf8").trim().split(/\r?\n/).slice(1);
+  assert.equal(rosterRows.length,60);
+  assert.equal(rosterRows.filter(row=>row.endsWith('"未进入",""')).length,30);
+  assert.equal(rosterRows.filter(row=>row.endsWith('"跳过","skip"')).length,1);
+  assert.equal(rosterRows.filter(row=>row.endsWith('"已提交","0"')).length,5);
+  const scoreRows=readFileSync(join(partial.out,"受限","排班计分.csv"),"utf8").trim().split(/\r?\n/).slice(1);
+  assert.equal(scoreRows.length,12);
+  assert.equal(scoreRows.filter(row=>row.includes('"已计分","0"')).length,1);
+  assert.equal(scoreRows.filter(row=>row.includes('"有跳过未计分",""')).length,1);
   stats.kiosk="PASS";
 }
 
@@ -587,7 +704,19 @@ async function cohort({session,api,keys,build,dir}) {
       await p.act("helpStep",{step:2,answer:"a"},true);
       await p.act("finish",{eventIndex:i});
     }
+    assert.equal(p.state.stage,"roster");
+    assert.equal(p.state.cards.length,3);
+    await p.act("ready",{},true);
+    for(const group of roster.groups.keys())await p.act("rosterShown",{group});
+    assert.deepEqual(p.state.rosterSeen,Array.from(roster.groups.keys()));
+    const assignments=j===0?shiftValues:j===1?allSkipped:j===2?allZero:
+      Array.from({length:30},(_,i)=>String((i+j)%5));
+    await p.act("form",{values:assignments.with(2,"")});
+    await p.act("roster",{values:assignments});
+    await p.act("roster",{values:allSkipped},true);
     assert.equal(p.state.stage,"review");
+    assert.deepEqual(p.state.rosterValues,assignments);
+    assert.deepEqual(p.state.rosterScores,rosterScores(assignments));
     assert.equal(p.state.cards.length,3);
     assert(p.state.cards.every((card,i) =>
       card.event_id === studyEvent(i).event_id &&
@@ -699,8 +828,8 @@ async function cohort({session,api,keys,build,dir}) {
   const manifest=JSON.parse(readFileSync(join(exp.out,"manifest.json")));
   assert.equal(manifest.build,build);
   const design=manifest.reviewDesign;
-  assert.equal(design.version,"P8");
-  assert.equal(manifest.guidedComparison.promptVersion,"P8-guided-04");
+  assert.equal(design.version,"P9");
+  assert.equal(manifest.guidedComparison.promptVersion,"P9-guided-04");
   assert.match(manifest.guidedComparison.aspectLookup,/routeFocus.*ABXY/);
   assert.deepEqual(manifest.relay,cfg.relay);
   assert.equal(manifest.relayDesign.source,"受限/接力决策.csv");
@@ -709,7 +838,7 @@ async function cohort({session,api,keys,build,dir}) {
     assert.equal(record.rows,count);
     assert(!existsSync(join(blind.out,record.name)));
     const lines=readFileSync(join(exp.out,record.name),"utf8").trim().split(/\r?\n/).slice(1);
-    assert(lines.every(row=>row.includes('"P8-guided-04"')));
+    assert(lines.every(row=>row.includes('"P9-guided-04"')));
     if(name==="接力决策"){
       assert(lines.every(row=>row.includes('"已显示结果"')));
       assert.equal(lines.filter(row=>row.includes('"2","participant"')).length,30);
@@ -719,6 +848,26 @@ async function cohort({session,api,keys,build,dir}) {
     }
     if(name==="活动选择")assert(lines.every(row=>row.includes('"2","可统计"')));
     if(name==="决策对照")assert.equal(lines.filter(row=>row.includes('"有切换信号","2"')).length,20);
+  }
+  assert.deepEqual(manifest.roster,roster);
+  assert.equal(manifest.rosterDesign.stage,"roster");
+  for(const [name,count] of [["排班选择",600],["排班计分",120]]){
+    const record=manifest.files.find(f=>f.name==="受限/"+name+".csv");
+    assert.equal(record.rows,count);
+    assert(manifest.rosterDesign.sources.includes(record.name));
+    assert(!existsSync(join(blind.out,record.name)));
+    const rows=readFileSync(join(exp.out,record.name),"utf8").trim().split(/\r?\n/).slice(1);
+    assert(rows.every(row=>row.startsWith('"SYNTHETIC"') && row.includes(roster.version)));
+    if(name==="排班选择"){
+      assert.equal(rows.filter(row=>row.endsWith('"跳过","skip"')).length,62);
+      for(const [i,item] of assignedItems.entries()){
+        const fragment='"'+item.id+'","'+item.code+'","'+(i+1)+'"';
+        const linked=rows.filter(row=>row.includes(fragment));
+        assert.equal(linked.length,20);
+        const event=cfg.tasks[Math.floor(i/6)]?.event_id||"";
+        assert(linked.every(row=>row.includes('"'+event+'","'+item.ref+'",')));
+      }
+    } else assert.equal(rows.filter(row=>row.includes('"有跳过未计分",""')).length,14);
   }
   const comparison=manifest.files.find(f=>f.name==="受限/兴趣对照.csv");
   assert.equal(manifest.guidedComparison.source,comparison.name);
@@ -782,7 +931,11 @@ async function cohort({session,api,keys,build,dir}) {
       assert(Date.parse(s.takeaway.submittedAt)<=s.reflectionStart);
       assert(Date.parse(s.locked)<=Date.parse(s.experienceTime));
       const path=s.logs.filter(e=>e.event_type.startsWith("enter_")).map(e=>e.stage);
-      assert.deepEqual(path.slice(-8),["review","compare","takeaway","reflection","judgment","experience","debrief","ended"]);
+      assert.deepEqual(s.rosterScores,rosterScores(s.rosterValues));
+      assert.equal(s.logs.filter(e=>e.event_type==="roster_submitted").length,1);
+      assert.equal(s.logs.filter(e=>e.event_type==="roster_shown").length,roster.groups.length);
+      assert(Date.parse(s.rosterSubmitted)<=s.reviewStart && !s.forms.roster);
+      assert.deepEqual(path.slice(-9),["roster","review","compare","takeaway","reflection","judgment","experience","debrief","ended"]);
       const switches=s.logs.filter(e=>e.event_type==="branch_shown");
       assert.equal(switches.length,5);
       for(const e of switches){
@@ -836,7 +989,7 @@ async function cohort({session,api,keys,build,dir}) {
     }
   } finally {db.close();}
   Object.assign(stats,{cohort:"PASS",build,counts,pathsPerArm:12,
-    completeSessions:20,episodeCards:60,guidedRows:60,activityRows:120,decisionRows:180,relayRows:60,full:exp.out,blind:blind.out});
+    completeSessions:20,episodeCards:60,guidedRows:60,activityRows:120,decisionRows:180,relayRows:60,rosterRows:600,rosterScoreRows:120,full:exp.out,blind:blind.out});
 }
 function releaseRejection() {
   // Reject malformed or absent authorisations. No signed off fixture and no

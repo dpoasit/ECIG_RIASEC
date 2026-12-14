@@ -248,7 +248,7 @@ async function main(cmd,mode) {
   const rehearsal=cmd==='demo'||(student&&!releaseFolder());
   if(student&&rehearsal){
     check(!existsSync(join(base,'release-v3.path')) &&
-      ['','-P2','-P3','-P4','-P5','-P6','-P7','-P8'].every(suffix=>!existsSync(join(defaultRoot,'HCII1103-Study2-v4'+suffix))) &&
+      ['','-P2','-P3','-P4','-P5','-P6','-P7','-P8','-P9'].every(suffix=>!existsSync(join(defaultRoot,'HCII1103-Study2-v4'+suffix))) &&
       !await status(study),
       '检测到既有正式目录或服务。请让负责人核对当前版本及保存位置。');
   }

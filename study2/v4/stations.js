@@ -111,7 +111,7 @@ function relayIcon(code,step,n){
 }
 function relayResult(o,ctx){
   const r=c.relay[s.eventIndex],k=s.helpPick,job=k&&r[k],answers=s.helpAnswers||[],n=answers.length;
-  const onward=s.eventIndex===2?(previewMode?"结束预览":"结束任务并回看"):"前往"+course[s.eventIndex+1];
+  const onward=s.eventIndex===2?(previewMode?"结束预览":"结束任务，去分工"):"前往"+course[s.eventIndex+1];
   const game=ctx.game;
   const bar=(caption,captionBtn)=>`<div class="finishRow"><div><b>${esc(ctx.route.result)}</b><p>${esc(caption)}</p></div>${btn(captionBtn,"act('finish')","launch")}</div>`;
   const intro=`<div class="relay-label"><span>已完成　${esc(o.title)}</span><b>${esc(ctx.route.reviewBenefit)}</b></div>`;

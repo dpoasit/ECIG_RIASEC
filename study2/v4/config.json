@@ -3,15 +3,16 @@
   "candidate_only": true,
   "stage": "S2",
   "study_id": "HCII1103",
-  "config_version": "S2-SYN-v4.2-P8",
+  "config_version": "S2-SYN-v4.2-P9",
   "formal_mode_enabled": false,
-  "purpose": "方案 A · 三段相连事件。选择策略，依据反馈修订，比较发现与实施的完整形式。每关完成后可自愿再做一次后续工作。回看后、写作前按完整经历提供兴趣对照与个人总结。仅用于合成演练，时限与工作活动语义待核。",
+  "purpose": "方案 A · 三段相连事件。选择策略，依据反馈修订，比较发现与实施的完整形式。每关完成后可自愿再做一次后续工作。三段结束后，先单独选择工作，再回看。回看后、写作前按完整经历提供兴趣对照与个人总结。仅用于合成演练，时限与工作活动语义待核。",
   "workflow": [
     "01_CONSENT",
     "02_BASELINE",
     "ALLOCATE",
     "03_TUTORIAL",
     "TASK",
+    "03_ROSTER",
     "04_REVIEW",
     "04_COMPARE",
     "04_TAKEAWAY",
@@ -79,7 +80,7 @@
       "view_cost": 0,
       "commit_cost": 1,
       "one_committed_activity": true,
-      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。",
+      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后先分工，再统一回看。",
       "options": [
         {
           "activity_id": "K17",
@@ -159,7 +160,7 @@
       "view_cost": 0,
       "commit_cost": 1,
       "one_committed_activity": true,
-      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。",
+      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后先分工，再统一回看。",
       "options": [
         {
           "activity_id": "K25",
@@ -239,7 +240,7 @@
       "view_cost": 0,
       "commit_cost": 1,
       "one_committed_activity": true,
-      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后统一回看。",
+      "finish_rule": "完成、提前结束本段或本段到时进入下一段，第三段结束后先分工，再统一回看。",
       "options": [
         {
           "activity_id": "K37",

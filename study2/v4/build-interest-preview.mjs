@@ -2,7 +2,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 assert(!process.env.S2_RELEASE && !process.env.S2_PREVIEW,'SYNTHETIC only');
-const {fresh,change,cfg,labs,paperDocuments,rehearsalScores,activityProfile}=await import('./engine.mjs');
+const {fresh,change,cfg,labs,paperDocuments,rehearsalScores,activityProfile,roster,rosterScores}=await import('./engine.mjs');
 assert.equal(cfg.source_status,'SYNTHETIC');
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replace(/^\uFEFF/,'');
 const json=o=>JSON.stringify(o).replaceAll('<','\\u003c');
@@ -13,6 +13,17 @@ ratings[27]=String(choices.indexOf('不喜欢')+1);
 assert.equal(ratings[27],'2');
 assert.equal(ratings.length,30);
 const scores=rehearsalScores(ratings);
+// Separate, deliberately fixed examples. Neither series uses the route, group,
+// confirmed steps or any actual participant's answers.
+const examples={R:'13211',I:'32243',A:'33313',S:'34334',E:'01231',C:'23212'};
+const rosterValues=Array(30);
+for(const [code,answers] of Object.entries(examples)){
+ const choices=roster.groups.flatMap(g=>g.items).filter(it=>it.code===code);
+ assert.equal(choices.length,5);
+ choices.forEach(({id},i)=>rosterValues[id]=answers[i]);
+}
+const rosterTotals=rosterScores(rosterValues);
+assert.deepEqual(rosterTotals,[8,14,13,17,7,10]);
 const book={GAME:{},SCENARIO:{}};
 const standard=['K42','K25','K49'];
 const routes=cfg.tasks.map(t=>t.options.map(o=>o.activity_id));
@@ -56,7 +67,13 @@ for(const path of ['AX','AY','BX','BY'])for(const pattern of ['LRL','RLR','---']
    assert.equal(card.actor,arm==='GAME'?'participant':'system');
    card.id='SYNTHETIC-'+id;
   }
+  assert.equal(state.stage,'roster');
+  const send=(action,p)=>change(state,{action,rev:state.rev,...p});
+  for(const group of roster.groups.keys())send('rosterShown',{group});
+  send('roster',{values:rosterValues});
   assert.equal(state.stage,'review');
+  assert.deepEqual(state.rosterValues,rosterValues);
+  assert.deepEqual(state.rosterScores,rosterTotals);
   const profile=activityProfile(state);
   assert.deepEqual(profile.map(row=>row.code),[...'RIASEC']);
   assert.deepEqual(profile.flatMap(row=>row.finished).sort(),ids.slice().sort());
@@ -70,16 +87,17 @@ function cut(src,start,end){
  return src.slice(i,j);
 }
 const header=cut(index,'<header>','<div id="stage">')
- .replace(/<small class="synthetic">.*?<\/small>/,'<small class="synthetic">SYNTHETIC　P8 虚构示例，不计时、不保存</small>');
+ .replace(/<small class="synthetic">.*?<\/small>/,'<small class="synthetic">SYNTHETIC　P9 问卷、分工和经历均为虚构示例，不计时、不保存</small>');
+assert(header.includes('SYNTHETIC　P9'));
 const css=[...index.matchAll(/<link rel="stylesheet" href="\/([\w.-]+\.css)"\s*\/>/g)].map(m=>read(m[1])).join('\n');
 assert(css.includes('.cmp-pair'));
 const code=['scene','stations','craft','social','tech'].map(k=>read(k+'.js'));
 code.push(cut(forms,'function recapPicture(','function research('));
-const config=json({source:'SYNTHETIC',tasks:cfg.tasks,relay:cfg.relay,labs,docs:{items,choices,'04':instructions},times:{review:240}});
+const config=json({source:'SYNTHETIC',tasks:cfg.tasks,relay:cfg.relay,labs,roster,docs:{items,choices,'04':instructions},times:{review:240}});
 const page=`<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>P8 兴趣对照　离线试看</title>
+<title>P9 兴趣对照　离线试看</title>
 <style>${css}
 #foot{flex-wrap:wrap;gap:8px 14px;font-size:14px}
 #foot label{white-space:nowrap}
@@ -101,6 +119,7 @@ ${code.map(x=>'<script>\n'+x+'\n</script>').join('\n')}
 const $=id=>document.getElementById(id),app=$('app');
 const esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const c=${config}, samples=${json(book)}, ratings=${json(ratings)}, scores=${json(scores)}, navigating=false;
+const trialRosterAnswers=${json(rosterValues)},trialRosterTotals=${json(rosterTotals)};
 let s,data={},arm='GAME';
 for(const task of c.tasks){
  const group=document.createElement('optgroup');
@@ -135,7 +154,8 @@ function reset(point){
  const current=app.querySelector('.record[data-episode]:not([hidden])');
  const keep=point&&current?cards.findIndex(card=>card.id===current.dataset.episode):-1;
  const target=keep>=0?keep:id?cards.findIndex(card=>card.activity_id===id):0;
- s={stage:'review',arm,index:0,cards,cardCount:cards.length,profile,ratings,scores,insights:[]};
+ s={stage:'review',arm,index:0,cards,cardCount:cards.length,profile,ratings,scores,
+    rosterValues:[...trialRosterAnswers],rosterScores:[...trialRosterTotals],insights:[]};
  show();
  if(id||point)jumpToRecord(target);
  if(point)openFork(target,point);
@@ -160,5 +180,5 @@ $('again').onclick=()=>reset();
 reset();
 </script></body></html>`;
 assert.doesNotMatch(page,/\b(?:localStorage|sessionStorage|XMLHttpRequest|indexedDB|WebSocket|sendBeacon)\b|\bfetch\s*\(|<script[^>]+\bsrc=/i);
-writeFileSync(new URL('../../01_P8兴趣对照_离线试看.html',import.meta.url),page.replace(/^[ \t]+$/gm,''));
-console.log('SYNTHETIC P8 offline interest preview · 12 activities × 2 conditions × 4 routes × 3 relay examples');
+writeFileSync(new URL('../../01_P9兴趣对照_离线试看.html',import.meta.url),page.replace(/^[ \t]+$/gm,''));
+console.log('SYNTHETIC P9 offline interest preview · fixed fictional roster · 12 activities × 2 conditions × 4 routes × 3 relay examples');

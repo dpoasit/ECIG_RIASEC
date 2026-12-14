@@ -751,3 +751,108 @@ body:is(.review,.takeaway) article{padding:clamp(16px,1.8vw,25px)}
  .take-overview .take-ideas{margin-top:7px}
  .take-overview .take-prompt{line-height:1.45;font-size:15px}
 }
+
+/* P9: common crew decisions and two independently sourced summaries. */
+body.roster main{width:min(1170px,96%)}
+body.roster article{padding:clamp(14px,2vw,28px)}
+.roster-board{line-height:1.45}
+.duty-scene{position:relative;isolation:isolate;overflow:hidden;padding:16px 24px;background:#0b3541;border-radius:14px;color:white}
+.duty-scene h1{color:white;font-size:clamp(21px,2vw,28px);margin:3px 0;line-height:1.35;outline:none}
+.duty-scene p{margin:0;max-width:75%;color:#ecf7f7}
+.duty-scene span{font-size:14px;font-weight:650;color:#81e7d4;letter-spacing:.08em}
+.duty-scene div[aria-hidden]{position:absolute;z-index:-1;inset:0 0 0 57%;mask-image:linear-gradient(to right,transparent,#000 65%)}
+.duty-scene svg{width:100%;height:100%;display:block}
+.duty-how,.duty-nav{display:flex;gap:16px;align-items:center;margin:18px 0 10px;flex-wrap:wrap}
+.duty-how h2{margin:0;font-size:19px}
+.duty-how p,.duty-hint{color:#446065;margin:0;font-size:15px}
+.duty-lines{border-block:1px solid #d6e4e1}
+.duty-lines [data-job]{display:grid;grid-template-columns:minmax(0,1fr) minmax(586px,58%);align-items:center;gap:10px;padding:10px 0}
+.duty-lines [data-job]+[data-job]{border-top:1px solid #dde7e4}
+.duty-lines [data-job]>div:first-child{font-size:16px;font-weight:550}
+.duty-buttons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) .68fr;gap:6px}
+.duty-buttons button{border-color:#bfcece;font-weight:500;border-radius:9px;font-size:15px;background:#fafcfc;color:#20424a;line-height:1.4;min-width:0;padding:10px 2px}
+.duty-buttons button:hover{background:#e3f3ef;border-color:#4f918a}
+.duty-buttons [data-value=skip]{background:transparent;color:#47646a;border-style:dashed}
+.duty-buttons [aria-pressed=true],.duty-buttons [aria-pressed=true]:hover{background:#0b665e;color:white;box-shadow:inset 0 -3px #084941;border-color:#06544b;font-weight:bold}
+.duty-buttons [data-value=skip][aria-pressed=true]{background:#475c66}
+.duty-nav{justify-content:space-between;margin:14px 0 8px}
+#dutyLeft{color:#0f625e;font-size:15px}
+.duty-hint{text-align:right;font-size:14px}
+.sideProfile .profileHead,.sideProfile .profileRow>summary{grid-template-columns:1.15fr 1fr 1fr}
+.sideProfile .profileHead b:last-child{padding:0;text-align:center}
+.profileRow .taskNum meter::-webkit-meter-optimum-value{background:#b95d1d}
+.profileRow .taskNum meter::-moz-meter-bar{background:#b95d1d}
+.profileRow .source-list ol{margin:6px 0;padding:0}
+.profileRow .source-list li{display:block;margin:5px 0;padding:5px 0;border-bottom:1px solid #d5e4df}
+.source-list li strong{display:block;color:#934823}
+.source-list div{margin:6px 0}
+.duty-impact,.fork-option .duty-impact{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;justify-content:space-between;margin-top:6px;line-height:1.45;font-size:14px;color:#405961}
+.fork-option .duty-impact span{font-size:inherit;line-height:inherit;color:inherit;margin:0}
+.duty-impact b{color:#924511;font-weight:700}
+.cmp-side .duty-impact{justify-content:flex-start}
+.fork-content .duty-reason{font-size:15px;margin:8px 0 0;color:#273f47;padding:7px 11px;background:#fdf5e7;border-left:3px solid #bf722d;line-height:1.55}
+.fork-content .duty-reason b{color:#794015}
+.fork-grid.all-paths .fork-option{display:flex;flex-direction:column;justify-content:space-between;padding:8px 13px}
+.fork-grid.all-paths .fork-option>span{flex:1;line-height:1.42;font-size:15px;margin-top:2px}
+@media(min-width:1001px) and (max-height:820px){
+ body.roster article,body.review article{padding:12px 18px}
+ .duty-scene{padding:10px 20px}
+ .duty-how{margin:12px 0 8px}
+ .duty-lines [data-job]{padding:6px 0}
+ .duty-buttons button{padding:8px 1px}
+ .duty-nav{margin:9px 0 5px}
+ .duty-nav button{padding-block:7px}
+ .fork-grid.all-paths .fork-option{padding:5px 10px}
+ .fork-option .duty-impact{margin-top:3px}
+ .fork-content .duty-reason{font-size:14px;margin-top:5px;padding:5px 10px}
+ .sideProfile .profileNote{font-size:14px}
+}
+@media(max-width:1000px){
+ .duty-lines [data-job]{display:block}
+ .duty-lines [data-job]>div:first-child{margin-bottom:8px}
+ .duty-how{gap:6px}
+}
+@media(max-width:640px){
+ .duty-buttons{grid-template-columns:repeat(3,1fr)}
+ .duty-buttons button{font-size:14px}
+ .duty-scene{padding:14px}
+ .duty-scene p{max-width:100%}
+ .duty-scene div[aria-hidden]{opacity:.28;inset:0 0 0 25%}
+ .duty-nav{gap:6px}
+ #dutyLeft{width:100%;order:-1}
+ .duty-hint{text-align:left}
+ .profileRow .taskNum,.profileRow .selfNum{font-size:16px}
+}
+
+body.roster header{padding:8px 0}
+body.roster #stage{margin-bottom:7px}
+body.roster .roster-board{background:none;padding:0;margin:0}
+body.roster .duty-buttons button,body.roster .duty-nav button{margin:0}
+body.roster #foot{margin-top:10px}
+.fork-content>.duty-impact{justify-content:flex-start;}
+@media(min-width:1001px) and (max-height:790px){
+ body.roster .duty-scene{padding:8px 18px}
+ body.roster .duty-lines [data-job]{padding:5px 0}
+ body.roster .duty-buttons button{padding:7px 0}
+ body.roster .duty-how{margin:10px 0 6px}
+ body.roster header,body.review header{padding:4px 0}
+ body:is(.roster,.review) #stage{margin:0 0 4px}
+ body.roster .duty-nav{margin:6px 0 3px}
+ body.review .route-grid .route-overview{grid-template-columns:86px 1fr;gap:10px}
+ body.review .route-overview .rec-lens .rec-see{font-size:13px;padding:2px 4px;white-space:nowrap;justify-content:center}
+ body.review .route-overview .rec-see svg{display:none}
+ body.review .route-overview .rec-lens{height:auto;margin:0}
+ body.review .route-overtext h2{margin:2px 0 1px}
+ body.review .route-overtext p{line-height:1.38}
+ body.review .fork-tabs{margin:4px 0}
+ body.review .journey .sail-summary{display:none}
+ body.review .journey .journey-stop{padding-block:6px}
+ body.review .fork-grid.all-paths .fork-option{padding-block:4px}
+ body.review .fork-grid.all-paths .fork-option>span{font-size:14px}
+ body.review .route-overview .route-label b{font-size:13px}
+ body.review .fork-grid{gap:6px}
+ body.review nav.route-actions{margin-top:4px;padding-top:6px}
+ body.review nav.route-actions button{padding-block:5px}
+ body.review .trip-head{margin-bottom:6px}
+ body.review .journey{margin:8px 0 10px}
+}

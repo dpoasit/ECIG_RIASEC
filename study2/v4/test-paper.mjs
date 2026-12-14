@@ -67,6 +67,7 @@ try {
   assert.equal(assigned(),0);
   act(s,'allocate');
   assert.equal(s.stage,'tutorial');
+  assert.throws(()=>act(s,'roster',{values:Array(30).fill('0')}));
   const arm=s.arm;
   assert(['GAME','SCENARIO'].includes(arm));
   act(s,'allocate');

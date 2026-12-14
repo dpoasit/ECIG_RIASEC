@@ -1,4 +1,4 @@
-// Windows handoff for S2-A-4.2-P8. --check is safe on a development machine.
+// Windows handoff for S2-A-4.2-P9. --check is safe on a development machine.
 // No authority, release, role secrets or participant files come from Git.
 import {execFileSync} from 'node:child_process';
 import {existsSync, lstatSync, realpathSync, readFileSync, readdirSync, mkdirSync,
@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {parseArgs,isDeepStrictEqual as equal} from 'node:util';
 
 const root=dirname(fileURLToPath(import.meta.url));
-const program='d8451a7a23095224f13ca94c36cae2bb23df31adb1bb1bbb5b309205717e5822';
+const program='c4f80c795d1394ebebf11f77052a7b30543d301942cdfe374cfe9febaae1f38a';
 const questionnaire='08155eda0373e8fda173f6d24b64b7e25492adecd90749eda522be0dd904f620';
 const verify=(ok,message)=>{if(!ok) throw Error(message)};
 const env={...process.env,S2_SKIP_OPEN:'1'};
@@ -63,7 +63,7 @@ async function main(){
   verify(Number(process.versions.node.split('.')[0])>=24,'需要 Node.js 24 或更新版本。');
   verify(!process.env.S2_RELEASE && process.env.S2_TEST!=='1' && process.env.S2_PREVIEW!=='1',
     '请在普通终端执行，不要设置 S2_RELEASE、S2_TEST 或 S2_PREVIEW。');
-  verify(run('server.mjs',['--fingerprint'])===program,'程序指纹不符。请核对 P8 版本和文件，保留仓库原换行。');
+  verify(run('server.mjs',['--fingerprint'])===program,'程序指纹不符。请核对 P9 版本和文件，保留仓库原换行。');
   if(p.practice){
     // Temporary, single-user rehearsal. Never touch a release, pointer or desktop shortcut.
     verify(!await api(4327,'status'),'4327 已在使用。如需新演练，请先结束原演练服务。');
@@ -74,24 +74,28 @@ async function main(){
     await import('./server.mjs');
     return;
   }
-  const {paperConfig,paperDocuments,paperItemsHash,digest}=await import('./engine.mjs');
+  const {paperConfig,paperDocuments,paperItemsHash,digest,roster}=await import('./engine.mjs');
   const docs=paperDocuments(),relay=paperConfig().relay;
-  verify(relay&&typeof relay==='object'&&Object.keys(relay).length>0,'缺少 P8 后续工作配置。');
-  verify(paperConfig().config_version==='S2-A-4.2-P8' && paperItemsHash===questionnaire && docs.items.length===30 && !docs['01'] && !docs['08'],'问卷或纸质流程不符。');
-  console.log('Study 2 v4.2 P8 / '+program);
+  verify(roster?.groups?.flatMap(g=>g.items).length===30,'P9 工作选择内容不完整。');
+  verify(digest(JSON.stringify(docs))==='d8b6298e334989bd2583973a7de78db27e73f68568194df8c497eef5f42e45a3',
+    '原题本或教程与已核对的版本不一致。');
+  verify(relay&&typeof relay==='object'&&Object.keys(relay).length>0,'缺少 P9 后续工作配置。');
+  verify(paperConfig().config_version==='S2-A-4.2-P9' && paperItemsHash===questionnaire && docs.items.length===30 && !docs['01'] && !docs['08'],'问卷或纸质流程不符。');
+  console.log('Study 2 v4.2 P9 / '+program);
   if(!p.inspect){
     run('test-paper.mjs');
     const smoke=JSON.parse(run('test-engine.mjs',['--paper']));
     verify(smoke.source==='SYNTHETIC' && smoke.build===program && smoke.kiosk==='PASS' &&
       smoke.cohort==='PASS' && smoke.completeSessions===20 && smoke.counts.GAME===10 &&
-      smoke.counts.SCENARIO===10 && smoke.episodeCards===60 && smoke.guidedRows===60,'合成保存检查失败。');
-    console.log('SYNTHETIC PASS · 20 场，10 + 10，60 条任务经历和 60 条兴趣对照，导出和恢复通过。');
+      smoke.counts.SCENARIO===10 && smoke.episodeCards===60 && smoke.guidedRows===60 &&
+      smoke.rosterRows===600 && smoke.rosterScoreRows===120,'合成保存检查失败。');
+    console.log('SYNTHETIC PASS · 20 场，10 + 10，60 条任务经历、600 条工作选择明细、120 条汇总和 60 条兴趣对照，导出和恢复通过。');
   }
   if(p.check) return;
   verify(process.platform==='win32' && isAbsolute(process.env.LOCALAPPDATA||''),'安装仅支持 Windows 当前账户。');
   const base=join(process.env.LOCALAPPDATA,'HCII1103','Study2');
   const pointer=join(base,'release-v4.path'),storage=join(base,'Storage');
-  const dest=join(storage,'HCII1103-Study2-v4-P8');
+  const dest=join(storage,'HCII1103-Study2-v4-P9');
   let switched=false,live=await api(4325,'status');
   verify(!await api(4326,'status'),'请先关闭旧设置窗口和配置服务。');
   cleanFolder(base);cleanFolder(storage);
@@ -157,7 +161,7 @@ async function main(){
   }
   const state=await api(4325,'status'),c=state&&await api(4325,'config');
   verify(state?.single && state.source===v.source && state.build===v.build &&
-    c?.source===v.source && c.build===v.build && c.delivery==='PAPER' && equal(c.relay,relay) &&
+    c?.source===v.source && c.build===v.build && c.delivery==='PAPER' && equal(c.relay,relay) && equal(c.roster,roster) &&
     digest(JSON.stringify(c.docs))===digest(JSON.stringify(docs)),'未连接到本机正确的现场服务。');
   verify(state.available && !state.active,'已有场次、暂停中或达到上限。未重置进度，请由主持人核对。');
   if(p.install){

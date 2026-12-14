@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   cfg,
+  roster,
   labs,
   release,
   paperMode,
@@ -49,6 +50,7 @@ const program = createHash("sha256")
       "engine.mjs",
       "export.mjs",
       "config.json",
+      "roster.json",
       "social.json","tech.json","craft.json",
       "settings.json",
       "docs.json",
@@ -270,7 +272,7 @@ const server = http.createServer(async (req, res) => {
         source: cfg.source_status,
         build,
         delivery: paperMode ? "PAPER" : "SCREEN",
-        tasks: cfg.tasks, relay: cfg.relay,
+        tasks: cfg.tasks, relay: cfg.relay, roster,
         labs,
         times,
         protocol: rules.protocol,

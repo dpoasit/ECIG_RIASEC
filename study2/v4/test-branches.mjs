@@ -74,6 +74,11 @@ for (const [eventIndex,t] of cfg.tasks.entries())for(const o of t.options){
         assert(!z.plan&&!z.change&&z.answers.length===0&&z.budget===1);
         assert.equal(view(z).voyage.length,p.displayed?1:0);
      }
+     if(eventIndex===cfg.tasks.length-1){
+       assert.equal(z.stage,'roster');
+       assert(!z.clock && !z.deadline && !view(z).scores);
+       assert.equal(view(z).cards.length,p.step===3?1:0);
+     }
      cases++;
    };
    timeout();
@@ -88,6 +93,13 @@ for (const [eventIndex,t] of cfg.tasks.entries())for(const o of t.options){
      act("step",{step,answer:arm==="GAME"?row.valid.at(-1):row.valid[0]});timeout();
    }
    act('display');timeout();act('finish');
+   if(eventIndex===cfg.tasks.length-1){
+     assert.equal(p.stage,'roster');
+     assert.equal(view(p).cards.length,1);
+     act('roster',{values:Array(30).fill('0')});
+     assert.equal(p.stage,'review');
+     assert.deepEqual(view(p).rosterScores,Array(6).fill(0));
+   }
    assert.equal(p.cards.length,1);
    activityFacts(p,p.cards[0],arm,route,3);
    assert(p.cards[0].text.includes(route.reviewBenefit));
