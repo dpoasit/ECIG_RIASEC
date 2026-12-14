@@ -270,7 +270,7 @@ const server = http.createServer(async (req, res) => {
         source: cfg.source_status,
         build,
         delivery: paperMode ? "PAPER" : "SCREEN",
-        tasks: cfg.tasks,
+        tasks: cfg.tasks, relay: cfg.relay,
         labs,
         times,
         protocol: rules.protocol,

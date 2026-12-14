@@ -708,3 +708,46 @@ body:is(.review,.takeaway) article{padding:clamp(16px,1.8vw,25px)}
  .take-overview .take-intro{margin-bottom:7px;font-size:16px}
  .paired-lines{margin-bottom:7px}
 }
+
+/* P8: questionnaire values and traceable examples use different visual forms. */
+.route-grid{grid-template-columns:minmax(355px,34%) minmax(0,1fr)}
+.sideProfile .profileHead,.sideProfile .profileRow>summary{grid-template-columns:1fr .93fr 1.52fr}
+.sideProfile .profileHead b:last-child,.sideProfile .workCue{padding-left:12px;text-align:left}
+.sideProfile .workCue{font-size:15px;line-height:1.42;color:#653b11;font-weight:600}
+.sideProfile .workCue.missing{font-size:14px;font-weight:400;color:#677777}
+.sideProfile .source-list>div{padding:1px 0 7px}
+.sideProfile .source-list p{margin:2px 0}
+.sideProfile .profileRow.here .workCue{color:#693708}
+.route-grid .fork-tabs{gap:5px}
+.route-grid .fork-tabs button{padding-inline:10px}
+.route-label{gap:4px 12px}
+.route-label b{font-weight:600}
+.crew-summary{color:#27655e!important}
+.take-overview .takeRow>div{padding-block:8px}
+@media(max-width:1080px){
+ .route-grid{grid-template-columns:minmax(312px,34%) 1fr}
+ .route-grid .fork-tabs button{font-size:14px;padding-inline:6px}
+ .sideProfile .workCue{font-size:14px}
+ .sideProfile .profileHead b:last-child,.sideProfile .workCue{padding-left:6px}
+}
+@media(max-width:900px){
+ .route-grid{grid-template-columns:1fr}
+ .sideProfile .typeCell small{display:block;margin:0}
+}
+@media(max-width:600px){
+ .route-grid .fork-tabs{gap:0;display:grid;grid-template-columns:1fr 1fr}
+ .sideProfile .profileHead b:last-child,.sideProfile .workCue{padding-left:5px}
+ .sideProfile .profileHead{font-size:13px}
+ .sideProfile .typeCell b{font-size:14px}
+ .sideProfile .selfNum{font-size:16px}
+}
+
+@media(min-width:901px) and (max-height:750px){
+ .takeaway .route-grid{grid-template-columns:minmax(336px,31%) minmax(0,1fr)}
+ .take-overview .takeRow{grid-template-columns:1.1fr 1fr 1.05fr}
+ #takeaway .takeRow>div{padding:5px 9px}
+ #takeaway .takeRow>div:first-child{padding-left:0}
+ .take-overview .takeRow span{font-size:14px}
+ .take-overview .take-ideas{margin-top:7px}
+ .take-overview .take-prompt{line-height:1.45;font-size:15px}
+}

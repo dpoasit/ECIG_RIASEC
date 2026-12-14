@@ -1,4 +1,4 @@
-// Windows P1–P6 paper stations only. Never copy a database, credentials or
+// Windows P1–P7 paper stations only. Never copy a database, credentials or
 // assignments across builds. All prior artifacts stay under their original path.
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync, lstatSync, readFileSync, realpathSync, writeFileSync, renameSync,
@@ -14,7 +14,8 @@ const earlier={
   P3:'a0e3e534a1d1363b2cfff4852f6362a1fa4e78d1ea5584043107d6add47e97cf',
   P4:'caf40425f8ac7235d41cb071890b2ee0ec1ed346b671e5015a0dd00e63faa7b3',
   P5:'126f9d3df3ca1060bbf6dcdff92ad2fbd5b901807b1be2fdecbfdc6a73d51d93',
-  P6:'15119cbc0ef502a489ca165c149ea260ee26c07e1639aa42cd373fb9d750ee1f'
+  P6:'15119cbc0ef502a489ca165c149ea260ee26c07e1639aa42cd373fb9d750ee1f',
+  P7:'be3a415f5147d344a106c771c68226118d5d5bece4f3184394dfdaf5ed225b2e'
 };
 const same=(a,b)=>resolve(a).toLowerCase()===resolve(b).toLowerCase();
 const requireOk=(v,msg)=>{if(!v)throw Error(msg)};
@@ -46,15 +47,26 @@ function readOld(dir) {
   requireOk(site.basis==='USER_REPORTED'&&site.writtenApprovalOrExemptionReported===true&&
     site.questionnaireAndScoringMatchReported===true&&site.paperConsentAndDebriefReported===true&&
     site.onlyStationReported===true&&site.questionnaireSha256===paperItemsHash&&
-    equal(read('docs.json',r.docsSha256),paperDocuments()),invalid);
+    digest(JSON.stringify(read('docs.json',r.docsSha256)))===
+      'ccea43a97b78af657a6994e592e5c66a4b8a48b44809cf97c04b63732ba45cd9',invalid);
+  // After verifying the exact P1–P7 pack, accept only the verified P8 pack.
+  // Its sole edits are the two tutorial lines at 03S[2] and 03G[2].
+  requireOk(digest(JSON.stringify(paperDocuments()))===
+    'd8b6298e334989bd2583973a7de78db27e73f68568194df8c497eef5f42e45a3',invalid);
   const now=paperConfig();
-  // Only the version changed since P5. P1–P4 used older clues and goals.
+  // No prior deployment contained the optional P8 relay. Never accept a
+  // back-labelled P8 config as a P7 deployment or write to an old config.
+  requireOk(!Object.hasOwn(config,'relay') && now.relay && typeof now.relay==='object' &&
+    Object.keys(now.relay).length>0,invalid);
+  if(rev==='P7')requireOk(digest(JSON.stringify(config))===
+    '062b033bacf51a344810d01af3266f229abca3394e322fd5bf2097a722389d58',invalid);
+  // P1–P4 used older clues and goals.
   for(const [i,t] of now.tasks.entries())for(const [j,o] of t.options.entries()){
     const prev=config.tasks?.[i]?.options?.[j];
     requireOk(prev?.activity_id===o.activity_id,invalid);
-    if(!['P5','P6'].includes(rev)){prev.clue=o.clue;prev.goal_contribution=o.goal_contribution;}
+    if(!['P5','P6','P7'].includes(rev)){prev.clue=o.clue;prev.goal_contribution=o.goal_contribution;}
   }
-  requireOk(equal({...config,config_version:now.config_version},now),invalid);
+  requireOk(equal({...config,config_version:now.config_version,relay:now.relay},now),invalid);
   const data=local(join(dir,'data'),true);
   requireOk(lstatSync(local(join(data,'keys.json'))).size>0,invalid);
   const db=new DatabaseSync(local(join(data,'SITE_CONFIRMED-S2.sqlite')),{readOnly:true});
@@ -74,13 +86,13 @@ function readOld(dir) {
 }
 
 export async function upgrade({pointer,dest,program,validate,api,stop,trialsOnly}){
-  const storage=dirname(dest),next=pointer+'.P7.tmp';
-  requireOk(same(dest,join(storage,'HCII1103-Study2-v4-P7')) && paperConfig().config_version==='S2-A-4.2-P7',invalid);
-  requireOk(!existsSync(next)&&!existsSync(pointer+'.P6.tmp'),'发现中断的升级，请联系保管人核对。未覆盖现有文件。');
+  const storage=dirname(dest),next=pointer+'.P8.tmp';
+  requireOk(same(dest,join(storage,'HCII1103-Study2-v4-P8')) && paperConfig().config_version==='S2-A-4.2-P8',invalid);
+  requireOk(!existsSync(next)&&!['P5','P6','P7'].some(rev=>existsSync(pointer+'.'+rev+'.tmp')),'发现中断的升级，请联系保管人核对。未覆盖现有文件。');
   const original=readFileSync(local(pointer),'utf8').trim();
   requireOk(isAbsolute(original)&&same(dirname(original),storage),invalid);
   const dir=local(original,true);
-  requireOk(!existsSync(dest),'P7 目录已存在但未被选中。请联系保管人核对，不要删除任何目录。');
+  requireOk(!existsSync(dest),'P8 目录已存在但未被选中。请联系保管人核对，不要删除任何目录。');
   const prior=readOld(dir);
   const backup=pointer+'.'+prior.rev+'.keep';
   requireOk(!existsSync(backup),'已存在此前的升级记录。请保留原件，联系保管人。');
@@ -106,8 +118,8 @@ export async function upgrade({pointer,dest,program,validate,api,stop,trialsOnly
     writeFileSync(join(tmp,name),bytes,{flag:'wx',mode:0o600});
     return digest(bytes);
   };
-  const siteSha256=write('site.json',{...prior.site,revision:'P7',revisionAt:new Date().toISOString(),
-    revisionBasis:'USER_DIRECTIVE',revisionScope:'P7 offers activity comparison and a personal summary after review, before writing. The experience survey leads directly to debrief. Prior versions are kept separate.',
+  const siteSha256=write('site.json',{...prior.site,revision:'P8',revisionAt:new Date().toISOString(),
+    revisionBasis:'USER_DIRECTIVE',revisionScope:'P8 adds one optional follow-up per completed event and updates 03S/03G tutorials. Activity comparison and personal summary stay after review, before writing. Prior versions are kept separate.',
     previousBuild:prior.build,priorRecords:hasRows?'OPERATOR_CONFIRMED_TRIALS_ONLY':'EMPTY',
     previousCounts:prior.counts,documentsIndependentlyReviewed:false});
   const configSha256=write('config.json',paperConfig()),docsSha256=write('docs.json',paperDocuments());
@@ -124,5 +136,5 @@ export async function upgrade({pointer,dest,program,validate,api,stop,trialsOnly
   writeFileSync(next,dest,{flag:'wx',mode:0o600});
   copyFileSync(pointer,backup,constants.COPYFILE_EXCL);
   renameSync(next,pointer);
-  console.log(prior.rev+' 已单独保留，原有场次不会计入 P7。P7 使用本机新密钥。');
+  console.log(prior.rev+' 已单独保留，原有场次不会计入 P8。P8 使用本机新密钥。');
 }

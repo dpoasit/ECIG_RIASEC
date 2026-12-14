@@ -15,10 +15,10 @@ for (const folder of readdirSync(headers, {withFileTypes:true}).filter(d=>d.isDi
     schema.push([name, file.slice(0,-4), line]);
   }
 }
-check(schema.length === 19 && new Set(schema.map(([,key]) => key)).size === 19 &&
+check(schema.length === 20 && new Set(schema.map(([,key]) => key)).size === 20 &&
   schema.filter(([name])=>!name.startsWith("受限/")).length===16 &&
-  ["活动选择","决策对照","兴趣对照"].every(key=>schema.some(([name])=>name==="受限/"+key+".csv")));
-const guideVersion="P7-guided-04";
+  ["活动选择","决策对照","兴趣对照","接力决策"].every(key=>schema.some(([name])=>name==="受限/"+key+".csv")));
+const guideVersion="P8-guided-04";
 const eventFor=new Map(cfg.tasks.flatMap(t=>t.options.map(o=>[o.activity_id,t.event_id])));
 schema.sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
 export const schemaHash = createHash("sha256").update(JSON.stringify(schema)).digest("hex");
@@ -315,7 +315,7 @@ export function exportAll(dir, list, p, blind, build) {
         c.seq[0],
         c.seq.at(-1),
         c.actor,
-        "card-4.2-P7",
+        "card-4.2-P8",
         c.seq.join("|"),
         c.jShown,
         c.judged,
@@ -357,7 +357,40 @@ export function exportAll(dir, list, p, blind, build) {
         !source?"未作此决定":!atReview?"未进入回看":events.length?"有切换信号":"无切换信号",
         events.length,events.map(e=>e.seq).join("|"),events.map(e=>e.time).join("|"));
     }
-    // P7 prompts before the independent response. Only committed comparison
+    // One row per closed event, including events which never reached the offer.
+    // Link only observed work to the role that acted. Never infer a teammate's
+    // behavior from an assignment or a participant's intent from an empty pick.
+    for(const [i,r] of s.rounds.entries()){
+      const {event_id,activity_id,relay}=r, {L,R}=cfg.relay[i];
+      const card=s.cards.find(c=>c.event_id===event_id);
+      const actions=logs.filter(e=>e.stage==="task" && e.event_id===event_id);
+      const offer=actions.find(e=>e.event_type==="display");
+      const pick=actions.find(e=>e.event_type==="helpPick");
+      const retries=actions.filter(e=>e.event_type==="helpRetry");
+      const steps=actions.filter(e=>e.event_type==="helpStep");
+      const shown=actions.find(e=>e.event_type==="helpDisplay");
+      const switches=logs.filter(e=>e.event_type==="branch_shown" && e.point==="relay" && e.detail===card?.id);
+      const key=pick?.answer, selected=key && cfg.relay[i][key], other=key && (key==="L"?R:L);
+      const actor=arm==="GAME"?"participant":"system";
+      check(cfg.tasks[i].event_id===event_id && !!offer===relay.offered && !!shown===relay.shown &&
+        (key??null)===relay.pick && (!pick || (offer && pick.executor==="participant" && selected)) &&
+        (!shown || steps.length===2) && steps.length===relay.answers.length &&
+        steps.every((e,j)=>selected && e.executor===actor && e.helpStep===j &&
+          e.answer===relay.answers[j] && e.answer===selected.steps[j].correct) &&
+        switches.every(e=>pick && e.decisionSeq===pick.seq));
+      const status=!offer?"未提供":!pick?"已提供未选":shown?"已显示结果":
+        steps.length===2?"两步已做未显示结果":steps.length?"完成一步":retries.length?"尝试未通过":"已选未操作";
+      add("接力决策",id,s.build,s.config,guideVersion,arm,event_id,activity_id,card?.id,
+        status,r.reason,iso(r.end),offer?"是":"否",offer?.seq,offer?.time,
+        L.title,L.code,R.title,R.code,key,selected?.title,selected?.code,other?.title,other?.code,
+        pick?.seq,pick?.time,pick?.executor,pick?.relayMs,
+        pick?steps.length:"",steps[0]?.executor??retries[0]?.executor,
+        ...[0,1].flatMap(j=>[steps[j]?.seq,steps[j]?.time,steps[j]?.detail,steps[j]?.answer,steps[j]?.relayMs]),
+        pick?retries.length:"",retries.map(e=>e.seq).join("|"),
+        shown?"是":"否",shown?.seq,shown?.time,shown?.detail,shown?.relayMs,r.relayActiveMs,
+        switches.length,switches.map(e=>e.seq).join("|"),switches.map(e=>e.time).join("|"));
+    }
+    // P8 prompts before the independent response. Only committed comparison
     // choices enter this table. Never add them to the blind scoring packet.
     s.comparison?.forEach((row,i)=>{
       const c=s.cards.find(card=>card.id===row.cardId);
@@ -412,14 +445,21 @@ export function exportAll(dir, list, p, blind, build) {
     statsNote: "锁分由两名人工盲评者与裁决员另行登记。平台未接入评分表，锁分数未知。",
     build,
     config: cfg.config_version,
-    tasks: cfg.tasks,
+    tasks: cfg.tasks, relay:cfg.relay,
+    relayDesign:{
+      version:guideVersion,source:"受限/接力决策.csv",
+      scope:"每个已结束事件一行。主活动结果展示信号表示两项接力可选，选项按配置列出，未提供时不可当作曝光。未选不代表拒绝。分给队友只说明分工，不能推定执行或结果。",
+      traces:"主活动的展示、接力选择、两步通过和接力结果展示依次对应 display、helpPick、helpStep、helpDisplay。未通过的尝试见 helpRetry。选择由参与者作出，操作执行者以服务器日志为准。切换信号指回看中调出接力解释。",
+      timing:"接力各时点的累计毫秒从主结果展示算起，扣除暂停。接力可用毫秒截至该事件结束，含结果阅读时间，超时按截止时点结算。接力包含在任务总时间内。未结束事件暂不入表，见受限日志。",
+      interpretation:"仅供分开分析接力机会、分工和执行。两项代码描述工作内容。接力不进入原主任务选择计数、问卷得分、05 评分或盲包。卡片与理由表保留主任务正文，接力细目按经历码关联本表。"
+    },
     activityBranches:labs,
     timingSeconds: times,
     releaseSha256: release?.hash,
     programSha256: release?.program,
     schemaSha256: schemaHash,
     screening,
-    reviewDesign:{version:"P7",
+    reviewDesign:{version:"P8",
       timeline:"04 同时列出三个地点，初次展开第一条已确认的经历。可切换、前后翻看或直接结束。操作步骤随图片查看。看到地点不代表展开记录，展开不代表阅读。",
       examples:everydayWork, timelineSummaries:workSummaries,
       exampleRule:"04、06 的现实例子为统一的类比材料。只在该活动三步均已确认时显示，不是参与者经历、职业推荐或类型分数。",
@@ -428,19 +468,21 @@ export function exportAll(dir, list, p, blind, build) {
       scoresVisible:["review","compare","takeaway","judgment"],order:"RIASEC",
       interpretation:"两组共同的工作内容与本人问卷自评。判断时再次展示自评，仅代表信息可用，不能推定学生已阅读、采纳或自发联想到问卷。"},
     guidedComparison:{
-      version:"P7",promptVersion:guideVersion,stages:["compare","takeaway"],source:"受限/兴趣对照.csv",
+      version:"P8",promptVersion:guideVersion,stages:["compare","takeaway"],source:"受限/兴趣对照.csv",
       scope:"04 事实回看退出或计时结束后，05 独立写作计时前提供。每段已确认三步的经历占一行，按发生顺序排列。没有完整经历时跳过两页，日志记 comparison_unavailable。",
       timing:"可用时间表示服务端开放。展示信号来自页面绘制回报，不能推定阅读或理解。总结时点按场次重复，统计时按会话码去重。",
       codes:{link:["same","different","depends","unclear","unrelated"],aspect:["a","b","neither","unsure"],next:["yes","maybe","no"]},
-      key:"按本版 forms.js 的 compareGuide 和活动编号核对问卷参考与 a、b 文案。个人问卷选项按原 1–5 档显示，量表反应表沿用 0–4 编码。",
+      key:"按本版 forms.js 的 compareGuide 和主活动编号核对问卷题号。个人问卷选项按原 1–5 档显示，量表反应表沿用 0–4 编码。next 指本人是否愿意尝试 reviewDesign.examples 中对应主活动的现实例子。",
+      aspect:"按经历码关联决策对照表。a 是本人最初采用的主任务方法，取 plan 代码 A 或 B。b 是本人随后选的调整，取 change 代码 X 或 Y。两者均与接力分工无关。neither 表示都没吸引，unsure 表示说不准，留空表示未选择。",
+      aspectLookup:"forms.js / routeFocus[activity_id][1 + 'ABXY'.indexOf(code)]，只接受该决策位置的有效选项代码。",
       missing:"三项均为空且已提交统一标为跳过，包括不选直接继续，不能推断拒答意图。单项空白未选择。尚未提交的草稿不作回答。与问卷的关系为本人在提示后作出的判断，不是行为量表或人格得分。不得并入 05 评分或 06 判断。",
     },
     activityComparison:{
       mapping:activityTags,version:guideVersion,sources:["受限/活动选择.csv","受限/决策对照.csv"],
-      scores:"问卷六维得分只来自每类五道问卷题，按原始 1–5 减 1 后相加。活动标签由版本固定，只描述本轮工作内容，不是人格得分。",
+      scores:"问卷六维得分只来自每类五道问卷题，按原始 1–5 减 1 后相加。活动选择表沿用单一主活动分类，供后台追溯。同一次工作可涉及多类内容。学生页的线索不按次数累计兴趣分。",
       selection:"活动按编号去重。提供、可见、打开分别取 available、visible、open。选定按事件结束形成的确认卡计数，完成须三步有据。当前未结束的任务不纳入已结算选择。分母只含该类有提供且该事件有确认卡的机会。分母为零不算比例。",
       decisions:"每张确认卡列出活动、方案、应对三个位置，未作决定留空。方案和应对只描述做法，不计入选择次数。切换信号可重复，指向原决定日志，未切换不证明未读。",
-      timing:"04 回看时长沿用图文回看计时，另见兴趣对照表的对照与总结时刻。05 计时和答卷单独保存，解释为共同提示后的独立写作。不得与 P6 合并或解释为自发发现。",
+      timing:"04 回看时长沿用图文回看计时，另见兴趣对照表的对照与总结时刻。05 计时和答卷单独保存，解释为共同提示后的独立写作。不得与 P6、P7 合并或解释为自发发现。",
     },
     measurementNote: "任务秒是各事件有效时长之和，逐次开始至结束，扣除暂停。仅为已确认的活动生成事实卡。完成不代表结果已呈现，见受限日志 rounds.displayed。",
     rules,

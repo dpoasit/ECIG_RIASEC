@@ -28,7 +28,7 @@ function homePage(status) {
 function preview(arm,index=0,voyage=[]) {
   if(fieldMode||key||navigating||role||c.source!=='SYNTHETIC')return;
   previewMode=true;
-  s={id:'preview-'+arm,arm,stage:'task',voyage,eventIndex:index,step:0,answers:[],budget:1,visited:[],approached:[],seen:[],rev:0};
+  s={id:'preview-'+arm,arm,stage:'task',voyage,eventIndex:index,step:0,answers:[],helpAnswers:[],helpPick:null,helpDisplayed:false,budget:1,visited:[],approached:[],seen:[],rev:0};
   deckKey='';
   render();
 }
@@ -47,10 +47,15 @@ function previewAct(action,p){
   else if(action==='plan') s.plan=p.value;
   else if(action==='adapt') s.change=p.value;
   else if(action==='step'&&p.step===s.step&&s.step<3) { s.answers.push(p.answer);s.step++; }
+  else if(action==='helpPick'&&s.step===3&&!s.helpPick){s.helpPick=p.value;}
+  else if(action==='helpStep'&&s.helpPick&&s.helpAnswers.length===p.step){
+    if(c.relay[s.eventIndex][s.helpPick].steps[p.step].correct!==p.answer)return;
+    s.helpAnswers.push(p.answer);s.helpDisplayed=s.helpAnswers.length===2;
+  }
   else if(action==='finish'){
     if(s.eventIndex<2){
       const v=[...s.voyage];
-      if(s.chosen&&s.step===3)v.push({activity_id:s.chosen,plan:s.plan,change:s.change,answers:s.answers.slice()});
+      if(s.chosen&&s.step===3)v.push({activity_id:s.chosen,plan:s.plan,change:s.change,answers:s.answers.slice(),relay:{offered:true,pick:s.helpPick,answers:s.helpAnswers.slice(),shown:s.helpDisplayed}});
       return preview(s.arm,s.eventIndex+1,v);
     }
     app.innerHTML='<div class="preview-end"><div class="overline">航程结束</div><h1>任务预览已结束</h1><p>预览不会生成问卷、分配或经历记录。</p>'+
@@ -72,11 +77,11 @@ function training(g){
     ['熟悉一下操作',g?'沿甲板左右移动，到发光标记附近查看。可以点地面行走，也可以按住 ← → 或 A D。':'点场景中发光的标记，查看相应地点。各处都可以反复查看。'],
     ['找到练习台',g?'点地面或用方向键走到右侧练习台附近，再按 E 或点标记。':'点右侧练习台的标记，打开详情。'],
     ['试试返回场景','现在只是在看介绍，还没选定活动。点「返回场景」试试。'],
-    ['选定练习任务','这次请确认放置杯子。航程中，每段只选一件事，确认后就不能换了。'],
+    ['选定练习任务','这次请确认放置杯子。航程中，每段先选一项主要工作。确认后就不能换了。'],
     ['把杯子放入托盘',g?'先点杯子，再点托盘。这次由你亲手操作。':'看系统将杯子放入托盘，然后继续。']
   ];
   const cup='<svg aria-hidden="true" width="84" height="78" viewBox="0 0 90 76"><path fill="none" stroke="#e3ab68" stroke-width="7" d="M64 17Q96 10 80 39Q77 45 63 44"/><path fill="#f3e4b9" d="M8 12H70L65 55Q63 65 54 65H22Q13 65 12 53Z"/><path fill="#47a79c" d="M10 30H68L66 45H11Z"/><ellipse fill="#975f3e" cx="39" cy="12" rx="31" ry="6" stroke="#fff3c9" stroke-width="4"/></svg>';
-  let scene=step===0?'<div class="lesson-intro"><div>'+arkHero()+'</div><div><b>先在练习台试一次</b><p>练习不计时。每段最多 '+c.times.task/60+' 分钟。每段有四件事可以做。先看看，再选一件。遇到新问题时，你可以决定接下来怎么做。可提前结束某段或退出。</p>'+btn("开始练习","practice()","launch")+'</div></div>':
+  let scene=step===0?'<div class="lesson-intro"><div>'+arkHero()+'</div><div><b>先在练习台试一次</b><p>练习不计时。每段最多 '+c.times.task/60+' 分钟。每段从四件事里选一件，遇到问题再调整。完成后还可以接手一件同伴的工作，沿用本段剩余时间。可提前结束某段或退出。</p>'+btn("开始练习","practice()","launch")+'</div></div>':
     step===1?`<div class="deck training-deck" id="map"><div id="track" class="track"><div class="art">${arkScene(0,'training')}</div><button class="poi" id="bench" style="left:62.5%" onclick="event.stopPropagation();visit(2)"><span>练习台</span><i></i></button>${g?robot():''}</div></div>`:
     step===4?`<div class="traydesk"><div class="cuparea">${g?'<button id="cup" aria-label="拿起杯子" onclick="liftCup()">'+cup+'</button>':'<span id="cup">'+cup+'</span>'}<button id="tray" ${g?'onclick="putCup()"':'disabled'}>托盘</button></div><span id="cupHint" role="status">${g?'先拿起杯子':'系统演示中…'}</span></div>`:
     '<div class="lesson-intro"><div>'+cup+'</div><div><b>练习台 · 放置杯子</b><p>把桌上的杯子移到托盘上。</p>'+btn(step===2?'返回场景':'确认活动','practice()','launch')+'</div></div>';
@@ -107,7 +112,7 @@ function play(){
   const g=s.arm==='GAME';
   if(s.stage==='tutorial')return training(g);
   const t=story(),idx=s.eventIndex,chosen=s.chosen,done=s.step===3,o=t.options.find(a=>a.activity_id===(chosen||s.open));
-  let intro='<div class="mission-head"><div class="mission-title"><div class="overline">0'+(idx+1)+' / 03　'+t.place+'　'+t.time+'</div><h1>'+t.title+'</h1></div><div class="sceneText">'+(s.previousStatus==='到时'?'<strong>上一段时间已到。</strong>':'')+t.shared_goal+'</div><div class="energy" data-budget="'+s.budget+'">'+(s.budget?'本段只选 <b>'+s.budget+'</b> 项活动':done?'本段已完成':'已选定活动')+'</div></div>';
+  let intro='<div class="mission-head"><div class="mission-title"><div class="overline">0'+(idx+1)+' / 03　'+t.place+'　'+t.time+'</div><h1>'+t.title+'</h1></div><div class="sceneText">'+(s.previousStatus==='到时'?'<strong>上一段时间已到。</strong>':'')+(done?'主要工作已完成。你可以帮同伴，也可以直接继续。':t.shared_goal)+'</div><div class="energy" data-budget="'+s.budget+'">'+(s.budget?'先选 <b>'+s.budget+'</b> 项活动':done?'主要工作已完成':'已选定活动')+'</div></div>';
   const help=g?'点地面或按 ← → 移动，靠近按 E 或点标记。':'点发光标记查看，确认活动后再选方案。';
   let body;
   if(chosen){
@@ -250,13 +255,13 @@ function detailView(o,t){
    '<div class="overline">'+esc(o.station)+'　/　这里需要你做什么</div><h2>'+esc(o.title)+'</h2>'+
    '<p>'+esc(lab.clue)+'</p><p>'+esc(lab.goal)+'</p>'+
    '<div class="paths">你可以　'+esc(lab.plans.A.title)+'　或　'+esc(lab.plans.B.title)+'</div>'+
-   '<p class="cost">每段只能选一件事。确认后不能换活动，接下来再选怎么做。</p>'+
+   '<p class="cost">主要工作只能选一件，确认后不能换。做完还可以帮同伴。</p>'+
    '<div class="commit">'+btn('返回比较',"act('back')","quick")+btn('看看材料','inspectBench()','quick')+btn('确认活动',"act('confirm',{id:s.open})","launch")+'</div></div></div></div>';
 }
 function logStrip(t){
   const v=s.voyage||[];
   const now=v.find(a=>c.tasks[s.eventIndex-1]?.options.some(o=>o.activity_id===a.activity_id));
-  const cue=now?c.labs[now.activity_id].routes[now.plan+now.change].result:[
+  const cue=now?.relay?.shown?c.relay[s.eventIndex-1][now.relay.pick].result:now?c.labs[now.activity_id].routes[now.plan+now.change].result:[
     "船长来电　“灯一直在闪，先把灯修好。”",
     "码头来电　“今天人手不够，怎么把货送上船？”",
     "驾驶台来电　“出港前，先查清哪条路能走。”"
@@ -283,7 +288,7 @@ function openLedger(past){
       body.innerHTML='<div class="bookmarks">'+s.voyage.map((a,k)=>{
         const name=c.tasks.flatMap(t=>t.options).find(o=>o.activity_id===a.activity_id).title;
         return '<button class="quick" aria-pressed="'+(i===k)+'">'+esc(name)+'</button>';
-      }).join('')+'</div><div class="archive">'+lib.html(ctx)+'</div><p>'+esc(ctx.route.result)+'</p>';
+      }).join('')+'</div><div class="archive">'+lib.html(ctx)+'</div><p>'+esc(ctx.route.result)+'</p>'+(u.relay?.shown?'<p>'+esc(c.relay[c.tasks.findIndex(t=>t.options.some(o=>o.activity_id===id))][u.relay.pick].result)+'</p>':'');
       body.querySelectorAll(".bookmarks button").forEach((el,k)=>el.onclick=()=>show(k));
       const root=body.querySelector('.archive');
       ctx.active=()=>root.isConnected&&!document.hidden;

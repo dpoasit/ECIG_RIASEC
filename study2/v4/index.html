@@ -80,7 +80,7 @@
     // Serialize updates, keeping at most the newest unsent draft of each form.
     let pending = null, navigating = false, polling = false, retryPaint = false;
     function screen(v) {
-      return [v.id, v.stage, v.eventIndex, v.index, v.practice, v.plan, v.change, v.step, v.open, v.chosen, !!v.paused].join("/");
+      return [v.id, v.stage, v.eventIndex, v.index, v.practice, v.plan, v.change, v.step, v.open, v.chosen, v.helpPick, v.helpAnswers?.length, !!v.paused].join("/");
     }
     function retrySave() {
       if (pending) act(pending.action, pending.p, true);

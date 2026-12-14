@@ -27,8 +27,8 @@ export function paperDocuments() {
 }
 export function paperConfig() {
   return {
-    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P7",
-    candidate_only:false, formal_mode_enabled:true, tasks:demo.tasks,
+    source_status:"SITE_CONFIRMED", study_id:"HCII1103", stage:"S2", config_version:"S2-A-4.2-P8",
+    candidate_only:false, formal_mode_enabled:true, tasks:demo.tasks, relay:demo.relay,
     timing_seconds:demo.timing_demo_only_seconds,
     allocation:{method:"randomized_permuted_blocks",block_size:4,ratio:{GAME:1,SCENARIO:1}},
     interest_measure:{
@@ -108,8 +108,8 @@ function releaseConfig() {
     !/(?:^|[-_. ])(?:SYN|DEMO|REVIEW)(?:$|[-_. ])/i.test(config.config_version) &&
     !blocked.test(JSON.stringify(config)) && !config.timing_demo_only_seconds &&
     !config.allocation?.synthetic_cap, "正式任务配置与版本");
-  requireField(equal(config.tasks, demo.tasks) && equal(config.timing_seconds, demo.timing_demo_only_seconds),
-    "已核程序对应的三个事件、活动版本和时限");
+  requireField(equal(config.tasks, demo.tasks) && equal(config.relay, demo.relay) && equal(config.timing_seconds, demo.timing_demo_only_seconds),
+    "已核程序对应的三个事件、活动、接力选项和时限");
   requireField(config.interest_measure?.instrument_version === r.instrument &&
     equal(config.interest_measure?.fixed_dimension_order, demo.interest_measure.fixed_dimension_order),
     "正式量表版本与固定题序");
@@ -212,6 +212,22 @@ export const activityTags = Object.freeze({
 check(Object.keys(activityTags).length===options.size &&
   [...options.keys()].every(id=>"RIASEC".includes(activityTags[id])) &&
   tasks.every(task=>new Set(task.options.map(o=>activityTags[o.activity_id])).size===task.options.length));
+// P8 keeps optional follow-up work outside the main-task profile. Each
+// event has four primary activities and two different follow-up possibilities.
+check(Array.isArray(cfg.relay) && cfg.relay.length===tasks.length);
+const nonblank=x=>typeof x==="string" && !!x.trim();
+for(const [i,row] of cfg.relay.entries()){
+  const codes=tasks[i].options.map(o=>activityTags[o.activity_id]);
+  for(const k of ["L","R"]){
+    const item=row[k];
+    check(item && [item.title,item.result].every(nonblank) &&
+      Array.isArray(item.steps) && item.steps.length===2 &&
+      item.steps.every(st=>nonblank(st.title) && ["a","b","c"].includes(st.correct) &&
+        Array.isArray(st.tiles) && st.tiles.length===3 && st.tiles.every(nonblank)));
+    codes.push(item.code);
+  }
+  check(Array.from("RIASEC").every(code=>codes.includes(code)));
+}
 export function activityProfile(s) {
   const rows=Array.from("RIASEC",code=>({code,offered:[],seen:[],opened:[],chosen:[],finished:[]}));
   const byCode=new Map(rows.map(row=>[row.code,row]));
@@ -234,9 +250,10 @@ export function activityProfile(s) {
 // The decision and the replay request are separate events.
 export const decisionEvents=Object.freeze({activity:"confirm",plan:"plan",change:"adapt"});
 export function decisionSource(s,card,point){
-  check(card && typeof point==="string" && Object.hasOwn(decisionEvents,point));
+  check(card && typeof point==="string" && (point==="relay" || Object.hasOwn(decisionEvents,point)));
+  const event=point==="relay"?"helpPick":decisionEvents[point];
   return card.seq.map(seq=>s.logs[seq-1]).find(e=>
-    e.event_type===decisionEvents[point] && e.activity_id===card.activity_id &&
+    e.event_type===event && e.activity_id===card.activity_id &&
     e.event_id===card.event_id && e.executor==="participant");
 }
 // 兴趣前测.py · M30-ZH-REVIEW-01. Browser choices are numbered 1–5.
@@ -256,7 +273,14 @@ export const shuffle = (a) => {
   }
   return a;
 };
+const resetRelay=()=>({helpPick:null,helpAnswers:[],helpDisplayed:false,helpStart:null,helpPause:0});
+const relayEvents=new Set(["helpPick","helpStep","helpRetry","helpDisplay"]);
+const relaySnapshot=s=>({
+  offered:!!s.displayed, pick:s.helpPick, answers:s.helpAnswers.slice(), shown:s.helpDisplayed,
+});
+const relayTime=(s,n)=>s.helpStart==null?null:Math.max(0,n-s.helpStart-((s.taskPause||0)-s.helpPause));
 export const fresh = () => ({
+  ...resetRelay(),
   id: "S" + uid(),
   token: uid(),
   source: cfg.source_status,
@@ -289,6 +313,7 @@ export function log(
   const t = Math.max(Date.now() - s.start, s.logs.at(-1)?.t_ms || 0);
   const inTask = s.stage === "task";
   const selected = !!id && inTask && id === s.chosen;
+  const relay=relayEvents.has(type);
   const card = ["judge","branch_shown","review_card_visible","judgment_shown","picture_opened","comparison_offered","comparison_shown","comparison_saved","comparison_skipped","comparison_draft"].includes(type)
     ? s.cards.find((x) => x.id === detail) : undefined;
   s.logs.push({
@@ -305,8 +330,10 @@ export function log(
     detail,
     budget_before: inTask ? before : "",
     budget_after: inTask ? s.budget : "",
-    result_displayed: selected && !!s.displayed,
-    outcome_id: selected && s.step === 3 ? option(s, id).outcome_id+"_"+s.plan+s.change : "",
+    result_displayed: relay ? type==="helpDisplay" : selected && !!s.displayed,
+    outcome_id: relay ? (type==="helpDisplay" ? current(s).event_id+"_relay_"+s.helpPick : "")
+      : selected && s.step === 3 ? option(s, id).outcome_id+"_"+s.plan+s.change : "",
+    ...(relay?{relayPick:s.helpPick,relayMs:relayTime(s,s.start+t)}:{}),
   });
 }
 function enter(s, stage) {
@@ -378,7 +405,8 @@ function makeCard(s) {
   const o = option(s, s.chosen);
   const events = s.logs.filter((e) =>
     e.event_id === current(s).event_id && e.attempt_id === s.attempt &&
-    ["confirm", "plan", "step", "feedback", "adapt", "complete", "display"].includes(e.event_type));
+    (relayEvents.has(e.event_type) ||
+     ["confirm", "plan", "step", "feedback", "adapt", "complete", "display"].includes(e.event_type)));
   const steps = events.filter((e) => e.event_type === "step");
   const actor = steps[0]?.executor ?? "none";
   const shown = events.some((e) => e.event_type === "display");
@@ -414,7 +442,7 @@ function makeCard(s) {
   const text=[title+"（"+method+"）",...(work?["工作内容　"+work]:[]),...facts.map(([k,v])=>k+"　"+v),...(example?["现实例子　"+example]:[])].join("\n");
   s.cards.push({
     id: uid(), event_id: current(s).event_id, activity_id: s.chosen,
-    text, title, method, recap, ...(work?{work,example,summary:workSummaries[s.chosen]}:{}), facts, actor, seq: events.map((e) => e.seq), order: events[0].seq,
+    text, title, method, recap, relay:relaySnapshot(s), ...(work?{work,example,summary:workSummaries[s.chosen]}:{}), facts, actor, seq: events.map((e) => e.seq), order: events[0].seq,
   });
 }
 function finish(s, why, end) {
@@ -428,13 +456,14 @@ function finish(s, why, end) {
     start: s.clock, end, pauseMs: s.taskPause || 0,
     activeMs: s.clock ? Math.max(0, end - s.clock - (s.taskPause || 0)) : null,
     completedSteps: s.step, displayed: !!s.displayed,
+    relay:relaySnapshot(s), relayActiveMs:relayTime(s,end),
   });
   if (why !== "退出" && s.eventIndex + 1 < tasks.length) {
     s.eventIndex++;
     Object.assign(s, {
       chosen: null, open: null, attempt: null, step: 0, answers: [],
       plan:null,change:null,feedbackShown:false,
-      displayed: false, taskPause: 0, budget: current(s).initial_budget,
+      ...resetRelay(), displayed: false, taskPause: 0, budget: current(s).initial_budget,
     });
     enter(s, "task");
     return;
@@ -846,7 +875,27 @@ export function change(s, p, db) {
     } else if (a === "display") {
       check(s.step === 3 && !s.displayed);
       s.displayed = true;
+      s.helpStart=n;
+      s.helpPause=s.taskPause||0;
       log(s, a);
+    } else if (a === "helpPick") {
+      check(s.displayed && !s.helpPick && ["L","R"].includes(p.value));
+      s.helpPick=p.value;
+      log(s,a,who,s.chosen,cfg.relay[s.eventIndex][p.value].title);
+      s.logs.at(-1).answer=p.value;
+    } else if (a === "helpStep") {
+      check(s.displayed && s.helpPick && p.step===s.helpAnswers.length && p.step<2 &&
+        ["a","b","c"].includes(p.answer));
+      const item=cfg.relay[s.eventIndex][s.helpPick].steps[p.step];
+      const valid=p.answer===item.correct;
+      check(game || valid);
+      if(valid)s.helpAnswers.push(p.answer);
+      log(s,valid?a:"helpRetry",game?who:"system",s.chosen,item.title);
+      Object.assign(s.logs.at(-1),{answer:p.answer,helpStep:p.step});
+    } else if (a === "helpDisplay") {
+      check(s.displayed && s.helpPick && s.helpAnswers.length===2 && !s.helpDisplayed);
+      s.helpDisplayed=true;
+      log(s,a,"system",s.chosen,cfg.relay[s.eventIndex][s.helpPick].result);
     } else if (a === "finish") {
       log(s, "advance", who);
       finish(s, s.step === 3 ? "完成" : "中断", n);
@@ -902,7 +951,8 @@ export function view(s) {
           eventIndex: s.eventIndex, previousStatus: s.rounds.at(-1)?.status,
           budget: s.budget, chosen: s.chosen, open: s.open, step: s.step,
           displayed: !!s.displayed, answers: s.answers, plan:s.plan,change:s.change,feedbackShown:s.feedbackShown,
-          voyage:s.rounds.filter(t=>t.status==="完成"&&t.displayed).map(({activity_id,plan,change,answers})=>({activity_id,plan,change,answers})),
+          helpPick:s.helpPick,helpAnswers:s.helpAnswers,helpDisplayed:s.helpDisplayed,
+          voyage:s.rounds.filter(t=>t.status==="完成"&&t.displayed).map(({activity_id,plan,change,answers,relay})=>({activity_id,plan,change,answers,relay})),
           seen: taskIds(s, "visible"),
           approached: taskIds(s, "approached"),
           visited: taskIds(s, "open"),

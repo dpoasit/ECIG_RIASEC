@@ -31,6 +31,11 @@ assert.equal(rehearsalScores(Array(30).fill("1")), null);
 
 function checkProjection(state,scores) {
   assert(!('baseline' in state),'问卷原始回答不应随状态返回');
+  if(!state.paused && state.stage==="task"){
+    assert([null,"L","R"].includes(state.helpPick));
+    assert(Array.isArray(state.helpAnswers) && state.helpAnswers.length<=2);
+    assert(!state.helpDisplayed || state.helpAnswers.length===2);
+  } else assert(!("helpPick" in state || "helpAnswers" in state || "helpDisplayed" in state));
   const guided=!state.paused && ['compare','takeaway'].includes(state.stage);
   if(guided||(!state.paused && state.stage==="review")) {
     assert.deepEqual(rehearsalScores(state.ratings),scores);
@@ -144,6 +149,9 @@ function edgeCases() {
       assert(!s.cards[1].text.includes(labs[c].routes.AX.reviewBenefit));
       assert.equal(s.taskStatus,"中断");
       assert.equal(s.rounds[2].status,"完成");
+      for(const row of [...s.rounds,...s.cards])
+        assert.deepEqual(row.relay,{offered:false,pick:null,answers:[],shown:false});
+      assert(s.rounds.every(r=>r.relayActiveMs===null));
       assert(s.rounds.every(r => r.activeMs === 1000*cfg.timing_demo_only_seconds.task));
       const profile=view(s).profile;
       assert.deepEqual(profile[0].offered,["K17","K66"]);
@@ -237,6 +245,61 @@ function edgeCases() {
       assert.equal(s.cards[0].actor,"none");
       assert.equal(s.rounds.length,i+1);
     }
+    {
+      // Skip, expire midway, expire after both steps but before display.
+      const {s,act}=start();
+      for(let i=0;i<3;i++){
+        assert.equal(view(s).helpPick,null);
+        assert.deepEqual(view(s).helpAnswers,[]);
+        assert(!view(s).helpDisplayed);
+        const id=activity(i,1);
+        act("ready");
+        select(act,id);
+        for(let step=0;step<3;step++){
+          if(step===2){act("feedback");act("adapt",{value:"X"});}
+          act("step",{step,answer:answers[id][step][0]});
+        }
+        assert.throws(()=>act("helpPick",{value:"L"}));
+        act("display");
+        assert.throws(()=>act("helpDisplay"));
+        assert.throws(()=>act("helpStep",{step:0,answer:"a"}));
+        for(const value of [null,["L"],"A","__proto__"])assert.throws(()=>act("helpPick",{value}));
+        const expected=[];
+        now+=100;
+        if(!i) act("finish");
+        else {
+          act("helpPick",{value:"L"});
+          assert.equal(s.logs.at(-1).relayMs,100);
+          assert.throws(()=>act("helpPick",{value:"R"}));
+          for(let step=0;step<i;step++){
+            const answer=cfg.relay[i].L.steps[step].correct;
+            assert.throws(()=>act("helpDisplay"));
+            assert.throws(()=>act("helpStep",{step:step+1,answer}));
+            assert.throws(()=>act("helpStep",{step,answer:"invalid"}));
+            assert.throws(()=>act("helpStep",{step,answer:[answer]}));
+            act("helpStep",{step,answer});
+            expected.push(answer);
+            assert.throws(()=>act("helpStep",{step,answer}));
+          }
+          expire(s);
+        }
+        assert.equal(s.rounds[i].reason,i?"到时":"完成");
+        assert.equal(s.rounds[i].relayActiveMs,i?1000*cfg.timing_demo_only_seconds.task:100);
+        const relay={offered:true,pick:i?"L":null,answers:expected,shown:false};
+        assert.deepEqual(s.cards[i].relay,relay);
+        assert.deepEqual(s.rounds[i].relay,relay);
+        if(i<2)assert.deepEqual(view(s).voyage[i].relay,relay);
+      }
+      assert.equal(s.stage,"review");
+      act("ready");
+      assert.throws(()=>act("helpPick",{value:"L"}));
+      assert.throws(()=>act("helpStep",{step:0,answer:"a"}));
+      assert.throws(()=>act("helpDisplay"));
+      assert.throws(()=>act("branchShown",{cardId:s.cards[0].id,point:"relay"}));
+      act("branchShown",{cardId:s.cards[1].id,point:"relay"});
+      assert.equal(s.logs[s.logs.at(-1).decisionSeq-1].event_type,"helpPick");
+      assert.equal(view(s).profile.flatMap(x=>x.finished).length,3);
+    }
     // Explicit refusal differs from an empty response.
     const {s,act}=start();
     for(let i=0;i<3;i++){act("ready");act("finish");}
@@ -313,6 +376,7 @@ async function serve(single, run) {
     assert(info.available);
     const pub=await api("config");
     assert.deepEqual(pub.tasks,cfg.tasks);
+    assert.deepEqual(pub.relay,cfg.relay);
     assert(!pub.answers && !pub.tools);
     for (const file of ["/","/scene.js","/stations.js","/stations.css","/ark.css"]) {
       const r = await fetch(base+file);
@@ -391,7 +455,17 @@ async function kiosk({session,api,keys}) {
     if(step===2){await q.act("feedback");await q.act("adapt",{value:"X"});}
     await q.act("step",{step,answer:answers[x][step][0]});
   }
-  await q.act("display");await q.act("finish");
+  await q.act("display");await q.act("helpPick",{value:"R"});
+  const firstAnswer=cfg.relay[0].R.steps[0].correct;
+  await q.act("helpStep",{step:0,answer:firstAnswer});
+  const fault=op=>api("control",{op,id:q.state.id,note:"SYNTHETIC 接力恢复测试"},keys.host);
+  await fault("pause");await q.refresh();
+  await q.act("helpStep",{step:1,answer:cfg.relay[0].R.steps[1].correct},true);
+  await fault("resume");await fault("fault");await q.recover();
+  assert.equal(q.state.helpPick,"R");
+  assert.deepEqual(q.state.helpAnswers,[firstAnswer]);
+  assert.equal(q.state.helpDisplayed,false);
+  await q.act("finish");
   for(let i=1;i<3;i++){await q.act("ready");await q.act("finish");}
   await q.act("ready");await q.act("write");
   const cardId=q.state.cards[0].id;
@@ -412,6 +486,11 @@ async function kiosk({session,api,keys}) {
     .trim().split(/\r?\n/).filter(row=>row.includes(p.state.id));
   assert.equal(missingDecisions.length,3);
   assert.equal(missingDecisions.filter(row=>row.includes('"未作此决定"')).length,1);
+  const relayRows=readFileSync(join(partial.out,"受限","接力决策.csv"),"utf8")
+    .trim().split(/\r?\n/).filter(row=>row.includes(q.state.id));
+  assert.equal(relayRows.length,3);
+  assert(relayRows[0].includes('"完成一步"') && !relayRows[0].includes(cfg.relay[0].R.result));
+  assert(relayRows.slice(1).every(row=>row.includes('"未提供"')));
   stats.kiosk="PASS";
 }
 
@@ -488,12 +567,32 @@ async function cohort({session,api,keys,build,dir}) {
         assert.equal(p.state.answers[step],answer);
         await p.act("step",{step,answer},true);
       }
-      await p.act("display"); await p.act("finish",{eventIndex:i});
+      const key=(j+i)%2?"R":"L";
+      const task=cfg.relay[i][key];
+      await p.act("display");
+      await p.act("helpPick",{value:key});
+      await p.act("helpPick",{value:"R"},true);
+      const incorrect=task.steps[0].correct==="a"?"b":"a";
+      await p.act("helpStep",{step:0,answer:incorrect},arm!=="GAME");
+      assert.deepEqual(p.state.helpAnswers,[]);
+      for(const [step,item] of task.steps.entries()){
+        await p.act("helpDisplay",{},true);
+        await p.act("helpStep",{step,answer:item.correct});
+        assert.equal(p.state.helpAnswers[step],item.correct);
+      }
+      assert(!p.state.helpDisplayed);
+      await p.act("helpDisplay");
+      assert(p.state.helpDisplayed);
+      await p.act("helpDisplay",{},true);
+      await p.act("helpStep",{step:2,answer:"a"},true);
+      await p.act("finish",{eventIndex:i});
     }
     assert.equal(p.state.stage,"review");
     assert.equal(p.state.cards.length,3);
     assert(p.state.cards.every((card,i) =>
       card.event_id === studyEvent(i).event_id &&
+      card.relay.offered && card.relay.shown && card.relay.pick===((j+i)%2?"R":"L") &&
+      card.relay.answers.length===2 &&
       card.actor === (arm==="GAME"?"participant":"system") &&
       card.text.includes(arm==="GAME"?"你亲手完成":"你选择，系统演示") &&
       card.text.includes(labs[card.activity_id].routes[(j%2?"B":"A")+(j%3?"Y":"X")].reviewBenefit)));
@@ -516,7 +615,7 @@ async function cohort({session,api,keys,build,dir}) {
     assert(profile.every(row=>row.offered.length===2 && row.seen.length===2));
     assert.equal(profile.flatMap(row=>row.opened).length,6);
     assert.equal(profile.flatMap(row=>row.chosen).length,3);
-    for(const point of ["activity","plan","change","plan"])
+    for(const point of ["activity","plan","change","plan","relay"])
       await p.act("branchShown",{cardId:first,point});
     assert.deepEqual(p.state.profile,profile);
     await p.act("write");
@@ -600,14 +699,24 @@ async function cohort({session,api,keys,build,dir}) {
   const manifest=JSON.parse(readFileSync(join(exp.out,"manifest.json")));
   assert.equal(manifest.build,build);
   const design=manifest.reviewDesign;
-  assert.equal(design.version,"P7");
-  assert.equal(manifest.guidedComparison.promptVersion,"P7-guided-04");
-  for(const [name,count] of [["活动选择",120],["决策对照",180]]){
+  assert.equal(design.version,"P8");
+  assert.equal(manifest.guidedComparison.promptVersion,"P8-guided-04");
+  assert.match(manifest.guidedComparison.aspectLookup,/routeFocus.*ABXY/);
+  assert.deepEqual(manifest.relay,cfg.relay);
+  assert.equal(manifest.relayDesign.source,"受限/接力决策.csv");
+  for(const [name,count] of [["活动选择",120],["决策对照",180],["接力决策",60]]){
     const record=manifest.files.find(f=>f.name==="受限/"+name+".csv");
     assert.equal(record.rows,count);
     assert(!existsSync(join(blind.out,record.name)));
     const lines=readFileSync(join(exp.out,record.name),"utf8").trim().split(/\r?\n/).slice(1);
-    assert(lines.every(row=>row.includes('"P7-guided-04"')));
+    assert(lines.every(row=>row.includes('"P8-guided-04"')));
+    if(name==="接力决策"){
+      assert(lines.every(row=>row.includes('"已显示结果"')));
+      assert.equal(lines.filter(row=>row.includes('"2","participant"')).length,30);
+      assert.equal(lines.filter(row=>row.includes('"2","system"')).length,30);
+      for(const pair of cfg.relay)for(const key of ["L","R"])
+        assert.equal(lines.filter(row=>row.includes(pair[key].result)).length,10);
+    }
     if(name==="活动选择")assert(lines.every(row=>row.includes('"2","可统计"')));
     if(name==="决策对照")assert.equal(lines.filter(row=>row.includes('"有切换信号","2"')).length,20);
   }
@@ -675,10 +784,10 @@ async function cohort({session,api,keys,build,dir}) {
       const path=s.logs.filter(e=>e.event_type.startsWith("enter_")).map(e=>e.stage);
       assert.deepEqual(path.slice(-8),["review","compare","takeaway","reflection","judgment","experience","debrief","ended"]);
       const switches=s.logs.filter(e=>e.event_type==="branch_shown");
-      assert.equal(switches.length,4);
+      assert.equal(switches.length,5);
       for(const e of switches){
         const src=s.logs[e.decisionSeq-1];
-        assert.equal(src.event_type,({activity:"confirm",plan:"plan",change:"adapt"})[e.point]);
+        assert.equal(src.event_type,({activity:"confirm",plan:"plan",change:"adapt",relay:"helpPick"})[e.point]);
         assert.equal(src.activity_id,e.activity_id);
         assert.equal(src.event_id,e.event_id);
       }
@@ -704,7 +813,19 @@ async function cohort({session,api,keys,build,dir}) {
       for(const c of s.cards) {
         assert.equal(committed(s,c.activity_id).length,1);
         const facts=c.seq.map(seq=>s.logs[seq-1]);
-        assert.deepEqual(facts.map(e=>e.event_type),["confirm","plan","step","step","feedback","adapt","step","complete","display"]);
+        assert.deepEqual(facts.map(e=>e.event_type),["confirm","plan","step","step","feedback","adapt","step","complete","display",
+          "helpPick",...(s.arm==="GAME"?["helpRetry"]:[]),"helpStep","helpStep","helpDisplay"]);
+        const r=s.rounds.find(r=>r.event_id===c.event_id);
+        assert.deepEqual(r.relay,c.relay);
+        assert(r.relay.shown && r.relayActiveMs>=0);
+        assert.deepEqual(facts.filter(e=>e.event_type==="helpStep").map(e=>e.answer),r.relay.answers);
+        const follow=facts.slice(9);
+        assert.equal(follow[0].executor,"participant");
+        assert.equal(follow.at(-1).executor,"system");
+        assert(follow.at(-1).result_displayed && follow.at(-1).outcome_id.endsWith("_relay_"+r.relay.pick));
+        assert(follow.slice(0,-1).every(e=>!e.result_displayed && !e.outcome_id));
+        assert(follow.every(e=>e.relayPick===r.relay.pick && e.relayMs>=0 && e.relayMs<=r.relayActiveMs));
+        assert(follow.slice(1,-1).every(e=>e.executor===c.actor));
         assert(facts.every(e=>e.event_id===c.event_id&&e.activity_id===c.activity_id));
         assert(facts.filter(e=>["step","complete"].includes(e.event_type)).every(e=>e.executor===c.actor));
         assert(facts.filter(e=>["confirm","plan","adapt"].includes(e.event_type)).every(e=>e.executor==="participant"));
@@ -715,7 +836,7 @@ async function cohort({session,api,keys,build,dir}) {
     }
   } finally {db.close();}
   Object.assign(stats,{cohort:"PASS",build,counts,pathsPerArm:12,
-    completeSessions:20,episodeCards:60,guidedRows:60,activityRows:120,decisionRows:180,full:exp.out,blind:blind.out});
+    completeSessions:20,episodeCards:60,guidedRows:60,activityRows:120,decisionRows:180,relayRows:60,full:exp.out,blind:blind.out});
 }
 function releaseRejection() {
   // Reject malformed or absent authorisations. No signed off fixture and no

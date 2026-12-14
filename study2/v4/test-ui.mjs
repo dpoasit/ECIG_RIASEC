@@ -40,17 +40,27 @@ const reasonFor=(num,k)=>'SYNTHETIC 回看保留测试 '+num+'-'+k;
 const p4Elements='.journey,.journey-stop,.real-example,.reason-cues';
 const p6Elements='#saveCompare,#skipCompare,#takeaway,#endTakeaway,button[data-link],button[data-aspect],button[data-next]';
 const p7Elements='.sideProfile,.branch-panel,.fork-content';
+const relayControls='.relay-work,button[data-relay],button.relay-go';
+const patternFor=variant=>variant?['R','L',null]:['L','R','L'];
+function plainActivityText(text){
+ // Raw questionnaire scores are still legitimate, e.g. 10 / 20.
+ assert.doesNotMatch(text,/[+＋]\s*1(?!\d)|(?<!\d)0\s*(?:次|[/／]\s*[12](?!\d))/);
+}
 async function noGuidance(page){
  assert.equal(await page.locator(p6Elements).count(),0);
  assert.equal(await page.locator(p7Elements).count(),0);
+ assert.equal(await page.locator(relayControls).count(),0);
  assert(await page.evaluate(()=>['ratings','insights','profile'].every(k=>s[k]===undefined)));
 }
 async function checkSideProfile(page,num){
+ plainActivityText(await page.locator('#app').innerText());
+ assert.equal(await page.locator(relayControls).count(),0);
  const rows=page.locator('.sideProfile .profileRow');
  assert.equal(await rows.count(),6);
  assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.code)),[...'RIASEC']);
  const shown=await rows.locator('.selfNum').allTextContents();
  assert.deepEqual(shown.map(v=>Number(v.match(/\d+/)?.[0])),expectedScores(num));
+ for(const text of await rows.allInnerTexts())assert.doesNotMatch(text,/(?:^|\s)0(?:$|\s)/);
  const snap=await page.evaluate(()=>({
    profile:s.profile,ratings:s.ratings,
    chosen:s.cards.map(c=>c.activity_id).sort(),finished:s.cards.filter(c=>c.work).map(c=>c.activity_id).sort()
@@ -62,20 +72,76 @@ async function checkSideProfile(page,num){
  assert.deepEqual(snap.profile.flatMap(r=>r.finished).sort(),snap.finished);
  return snap.profile;
 }
-async function inspectBranches(page,shot){
- const before=await page.evaluate(()=>[s.stage,s.deadline,s.profile,s.cards.map(c=>c.facts)]);
+async function inspectBranches(page,relay,shot){
+ const original=()=>page.evaluate(()=>[s.stage,s.deadline,s.profile,s.cards.map(c=>[c.facts,c.relay])]);
+ const before=await original();
+ const points=['plan','change','activity'];
+ if(relay.pick)points.push('relay');
+ assert.equal(await page.locator('.branch-panel button[data-point="relay"]:visible').count(),Number(!!relay.pick));
  const contents=new Set();
- for(const point of ['plan','change','activity']){
+ for(const point of points){
    await page.locator('.branch-panel button[data-point="'+point+'"]:visible').click();
    const content=page.locator('.fork-content:visible');
    await content.waitFor();
    const text=(await content.innerText()).trim();
    assert(text&&!/undefined|NaN|\[object Object\]/.test(text));
+   plainActivityText(text);
    contents.add(text);
    if(shot)await shot(point);
-   assert.deepEqual(await page.evaluate(()=>[s.stage,s.deadline,s.profile,s.cards.map(c=>c.facts)]),before);
+   assert.deepEqual(await original(),before);
  }
- assert.equal(contents.size,3);
+ assert.equal(contents.size,points.length);
+}
+async function runRelay(page,{arm,variant,i,save}){
+ const pick=patternFor(variant)[i],game=arm==='GAME';
+ const proceed=page.locator('.finishRow .launch');
+ await proceed.waitFor();
+ const spec=await page.evaluate(i=>c.relay[i],i);
+ assert((await page.locator('.relay-card').innerText()).includes(spec.prompt));
+ for(const label of ['L','R']){
+   const option=page.locator('button[data-relay="'+label+'"]');
+   assert(await option.isVisible());
+   assert((await option.innerText()).includes(spec[label].title));
+ }
+ if(!variant&&i===0)await save(arm+'-relay-options');
+ let answers=[];
+ if(pick){
+   answers=spec[pick].steps.map(row=>row.correct);
+   assert.equal(answers.length,2);
+   await page.locator('button[data-relay="'+pick+'"]').click();
+   await page.waitForFunction(pick=>s.helpPick===pick,pick);
+   const deadline=await page.evaluate(()=>s.deadline);
+   for(const [step,answer] of answers.entries()){
+     await page.locator('.relay-work').waitFor();
+     assert.equal(await page.locator('.relay-work button[data-answer]').count(),3);
+     const text=await page.locator('.relay-work').innerText();
+     assert(text.includes(spec[pick].steps[step].instruction)&&text.includes(game?'动手操作':'系统演示'));
+     assert(!text.includes(spec[pick].result));
+     const choice=page.locator('.relay-work button[data-answer="'+answer+'"]');
+     if(game)await choice.click();
+     else assert.equal(await page.locator('.relay-work button[data-answer]:enabled').count(),0);
+     await page.locator('.relay-go:enabled').waitFor();
+     assert.equal(await choice.getAttribute('aria-pressed'),'true');
+     if(!variant&&i===0)await save(arm+'-relay-'+step);
+     await page.locator('.relay-go').click();
+     await page.waitForFunction(step=>s.helpAnswers?.length===step+1,step);
+     if(step===0&&i===0){
+       await page.reload();
+       await page.locator('.relay-work').waitFor();
+       assert.deepEqual(await page.evaluate(()=>[s.helpPick,s.helpAnswers,s.deadline]),[pick,[answer],deadline]);
+     }
+   }
+   await page.locator('.relay-done').waitFor();
+   await page.waitForFunction(()=>s.helpDisplayed);
+   const receipt=await page.locator('.relay-done').innerText();
+   assert(receipt.includes(spec[pick].title)&&receipt.includes(spec[pick].result));
+   assert(receipt.includes(game?'你完成了':'你选择，系统演示了'));
+   assert(!receipt.includes(spec[pick==='L'?'R':'L'].result));
+   if(!variant&&i===0)await save(arm+'-relay-done');
+ }
+ assert.deepEqual(await page.evaluate(()=>[s.helpPick,s.helpAnswers,s.helpDisplayed]),[pick,answers,!!pick]);
+ await proceed.click();
+ return {offered:true,pick,answers,shown:!!pick};
 }
 const leaveReview=page=>page.locator('button[onclick*="write"]').click();
 async function compareAndSummarize(page,{num,variant,arm,reviewed,save,profile}){
@@ -317,6 +383,14 @@ async function verifyPaperDatabase(dir,build){
      assert.equal(r.cards.filter(c=>c.shown&&c.judged&&c.value==='仍不确定').length,3);
      assert.deepEqual(r.cards.map(c=>c.example),receipt.examples);
      assert.deepEqual(r.cards.map(c=>c.reason),[0,1,2].map(k=>reasonFor(receipt.num,k)));
+     assert.deepEqual(r.cards.map(c=>c.relay),receipt.relays);
+     assert.deepEqual(r.rounds.map(t=>t.relay),receipt.relays);
+     const accepted=receipt.relays.filter(row=>row.pick);
+     assert.equal(r.logs.filter(e=>e.event_type==='helpPick').length,accepted.length);
+     assert.equal(r.logs.filter(e=>e.event_type==='helpDisplay').length,accepted.length);
+     const helpSteps=r.logs.filter(e=>e.event_type==='helpStep');
+     assert.equal(helpSteps.length,2*accepted.length);
+     assert(helpSteps.every(e=>e.executor===(r.arm==='GAME'?'participant':'system')));
      assert(r.locked && r.textId && !r.missing && r.experienceTime && r.endTime);
      assert.deepEqual(r.experience.slice(0,6),Array(6).fill('4'));
      assert.deepEqual(r.insights.map(({cardId,link,aspect,next})=>({cardId,link,aspect,next})),receipt.insights);
@@ -333,11 +407,13 @@ async function verifyPaperDatabase(dir,build){
      const branches=r.logs.filter(e=>e.event_type==='branch_shown');
      for(const card of r.cards){
        const related=branches.filter(e=>e.detail===card.id);
-       assert.deepEqual([...new Set(related.map(e=>e.point))].sort(),['activity','change','plan']);
+       const points=['activity','change','plan'];
+       if(card.relay.pick)points.push('relay');
+       assert.deepEqual([...new Set(related.map(e=>e.point))].sort(),points);
        for(const e of related){
          assert.equal(e.stage,'review');
          assert(card.seq.includes(e.decisionSeq) && e.decisionSeq<e.seq);
-         assert.equal(r.logs[e.decisionSeq-1].event_type,{activity:'confirm',plan:'plan',change:'adapt'}[e.point]);
+         assert.equal(r.logs[e.decisionSeq-1].event_type,{activity:'confirm',plan:'plan',change:'adapt',relay:'helpPick'}[e.point]);
        }
      }
      assert.equal(db.prepare('SELECT count(*) AS n FROM audit WHERE id=?').get(r.id).n,r.logs.length);
@@ -445,6 +521,7 @@ try{
    assert.equal(await page.evaluate(()=>sessionStorage.v4),undefined);
    return;
  }
+ const relays=[];
  for(let i=0;i<3;i++){
  const route=(num+i)%4,id=ids[i][route];
  await page.waitForSelector('#'+id);await page.waitForFunction(()=>s.deadline);
@@ -492,9 +569,10 @@ try{
  }
  await page.waitForFunction(()=>s.displayed);
  if(!variant&&i===2)await save(arm+'-result');
- await click(['前往物资码头','前往交接塔','结束任务并回看'][i]);
+ relays.push(await runRelay(page,{arm,variant,i,save}));
  }
  await page.waitForSelector('.sideProfile');
+ assert.deepEqual(await page.evaluate(()=>s.cards.map(card=>card.relay)),relays);
  assert.equal(await page.locator('.record').count(),3);
  const facts=await page.locator('.record').allTextContents();assert(facts.every(f=>f.includes(g?'你亲手完成':'你选择，系统演示')));
  const profile=await checkSideProfile(page,num);
@@ -526,7 +604,7 @@ try{
     episodes.push(await readEpisode(page.locator('.record').nth(j),g));
     await page.locator('.record').nth(j).scrollIntoViewIfNeeded();
     await page.waitForFunction(j=>!!s.cards[j].shown,j);
-    await inspectBranches(page,!variant&&j===0?point=>save(arm+'-branch-'+point):null);
+    await inspectBranches(page,relays[j],!variant&&j===0?point=>save(arm+'-branch-'+point):null);
     if(paper)await checkRecap(page,page.locator('.record').nth(j),
       variant?null:n=>save(arm+'-review-'+(j+1)+'-step-'+(n+1)));
  }
@@ -589,7 +667,7 @@ try{
    assert(/^S[0-9a-f-]{36}$/i.test(id));
    assert.match(await page.innerText('body'),/纸质/);
    assert.doesNotMatch(await page.innerText('body'),/\[填写\]|\[待核\]|\[渠道\]|演练暂未设置/);
-   paperReceipts.set(id,{sample,arm,num,examples:reviewed.map(c=>c.example),insights});
+   paperReceipts.set(id,{sample,arm,num,examples:reviewed.map(c=>c.example),insights,relays});
  }
  await click('结束本场');await page.getByText('本次演练已结束').waitFor();
  assert.equal(await page.locator('textarea').count(),0);
@@ -614,7 +692,7 @@ try{
  assert.deepEqual(arms,{GAME:2,SCENARIO:2});assert.deepEqual(errors,[]);
  if(paper){
    await verifyPaperDatabase(dir,build);
-   console.log('SYNTHETIC PAPER UI PASS · SQLite 4 complete sessions, 2+2, 120 answers, 12 cards, 4 locked texts, 4 evaluations, 12 comparisons, 4 summaries');
+   console.log('SYNTHETIC PAPER UI PASS · SQLite 4 complete sessions, 2+2, 120 answers, 12 cards, 10 relays, 2 direct advances, 4 locked texts, 4 evaluations, 12 comparisons, 4 summaries');
  }else console.log('SYNTHETIC UI PASS',arms);
  const edges=await Promise.allSettled([4,5].map(walkthrough));
  for(const r of edges)if(r.status==='rejected')console.error(paper?brief(r.reason):r.reason);

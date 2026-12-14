@@ -51,7 +51,7 @@ try{
  await page.click('.primary');await page.waitForSelector('form');
  assert.equal(await page.isVisible('#home'),false);
  const storage=join(tmp,"HCII1103","Study2","Storage");
- const db=folder=>join(folder,"HCII1103-Study2-v4","data","AUTHORIZED-S2.sqlite");
+ const db=folder=>join(folder,"HCII1103-Study2-v4-P8","data","AUTHORIZED-S2.sqlite");
  assert.equal(await page.inputValue("input[name=folder]"),storage);
  assert.equal(await page.textContent("#databasePath"),db(storage));
  const alt=join(tmp,"其他目录 & 文件");
@@ -65,7 +65,9 @@ try{
  assert.equal(await page.inputValue("textarea[name='08_1']"),d["08"][1]);
  assert.equal(await page.inputValue("input[name=f0]"),"湖南大学");
  assert.equal(await page.inputValue("input[name=f20]"),"S2-Consent-4.2b");
- assert.equal(await page.inputValue("input[name=protocol]"),"S2-A-4.2");
+ assert.equal(await page.inputValue("input[name=protocol]"),"S2-A-4.2-P8");
+ assert.match(await page.textContent('form'),/可自愿再做一次后续工作/);
+ assert.match(await page.textContent('form'),/先做兴趣对照、看个人总结，再独立写作/);
  for(const k of ["instrument","cap","freezeRef","allocationRef","f1","f3","f4","f19"])
    assert.equal(await page.inputValue("input[name="+k+"]"),"");
  assert.deepEqual(errs,[]);

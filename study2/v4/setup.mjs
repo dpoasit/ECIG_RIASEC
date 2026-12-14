@@ -10,7 +10,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 const root=dirname(fileURLToPath(import.meta.url)), server=join(root,'server.mjs');
 const programRoot=realpathSync(resolve(root,'../../..'));
 const defaultStorage=join(process.env.LOCALAPPDATA,'HCII1103','Study2','Storage');
-const deploymentName='HCII1103-Study2-v4';
+const deploymentName='HCII1103-Study2-v4-P8';
+const oldDeploymentIn=dir=>['','-P2','-P3','-P4','-P5','-P6','-P7','-P8']
+  .some(suffix=>existsSync(join(dir,'HCII1103-Study2-v4'+suffix)));
 const databaseSuffix=join(deploymentName,'data','AUTHORIZED-S2.sqlite');
 const managed=process.argv.includes('--managed');
 const pointer=join(process.env.LOCALAPPDATA,'HCII1103','Study2','release-v4.path');
@@ -88,7 +90,7 @@ const requiredChecks={
 };
 // Technical labels for this build only. None identifies an approval, a validated
 // translation, an authorised questionnaire, or the team's actual freeze record.
-const defaults={f0:'湖南大学',protocol:'S2-A-4.2',score:'M30-0-4-HOLD',prompt:'S2-W8-01',f20:'S2-Consent-4.2b'};
+const defaults={f0:'湖南大学',protocol:'S2-A-4.2-P8',score:'M30-0-4-HOLD',prompt:'S2-W8-01',f20:'S2-Consent-4.2b'};
 const sourceInstrument=base.interest_measure.instrument_version;
 function storageRoot(folder){
   const requested=typeof folder==='string'?folder.trim():'';
@@ -128,11 +130,14 @@ function prepare(p){
   docs["02"][8]="第 2 页，共 2 页　｜　"+v.instrument;
   const cap=Number(p.cap);
   check(Number.isSafeInteger(cap)&&cap>0,'请填写冻结的累计分配上限。');
-  const config={source_status:'AUTHORIZED',study_id:'HCII1103',stage:'S2',config_version:v.protocol,formal_mode_enabled:true,candidate_only:false,tasks:base.tasks,timing_seconds:base.timing_demo_only_seconds,allocation:{method:'randomized_permuted_blocks',block_size:4,ratio:{GAME:1,SCENARIO:1}},interest_measure:{instrument_version:v.instrument,fixed_dimension_order:['R','I','A','S','E','C']}};
+  check(base.relay&&typeof base.relay==='object'&&Object.keys(base.relay).length>0,'缺少 P8 后续工作配置。');
+  const config={source_status:'AUTHORIZED',study_id:'HCII1103',stage:'S2',config_version:v.protocol,formal_mode_enabled:true,candidate_only:false,tasks:base.tasks,relay:base.relay,timing_seconds:base.timing_demo_only_seconds,allocation:{method:'randomized_permuted_blocks',block_size:4,ratio:{GAME:1,SCENARIO:1}},interest_measure:{instrument_version:v.instrument,fixed_dimension_order:['R','I','A','S','E','C']}};
   const stop=p.stop?new Date(p.stop).toISOString():null;
   check(!stop||Date.parse(stop)>Date.now(),'分配截止时间须晚于当前时间。');
   check(!existsSync(pointer)&&!existsSync(oldPointer),'已存在正式配置。请先核对原来的场次和分配进度。');
+  check(!oldDeploymentIn(defaultStorage),'发现既有实验目录，请联系保管人核对原部署。');
   const dir=storageRoot(p.folder);
+  check(!oldDeploymentIn(dir),'目标目录已有实验资料，不能重新开始分配。');
   const folder=join(dir,deploymentName);
   check(!existsSync(folder)&&!existsSync(pointer),'已存在正式配置。为避免重新分配，不会覆盖旧库。');
   const pack={docs,config,materials};
@@ -232,7 +237,7 @@ function editor(){
  <details><summary>程序已带入的版本号和任务规则</summary>
  <p>这些是本机程序和文案的工作版标识，不代表批件编号。请与冻结记录核对，必要时改为团队版本号。</p>
  <div class="grid">${version('protocol')}${version('score')}${version('prompt')}${materials(20)}</div>
- <p>每段最多 6 分钟，选一项活动，决定策略和调整。回看最多 4 分钟，独立写作 8 分钟，到时锁定已保存的文字。</p>
+ <p>每段最多 6 分钟，完成后可自愿再做一次后续工作。回看最多 4 分钟。有完整经历时，先做兴趣对照、看个人总结，再独立写作 8 分钟，到时锁定已保存的文字。</p>
  ${base.tasks.map(t=>'<p>'+esc(t.title)+' · '+t.options.map(o=>esc(o.title)).join('、')+'</p>').join('')}<p>${esc(d['05'][1])}</p><small>程序 SHA-256　<code>${fingerprint}</code></small></details>
  </section><section><h2>3　逐题核对中文问卷</h2>
  <p class="note">下方 30 题是中文工作稿 ${esc(sourceInstrument)}。请和获准问卷逐题比对，确认允许改译、供本研究的学生使用和在电脑上作答。</p>

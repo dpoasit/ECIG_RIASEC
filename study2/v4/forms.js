@@ -234,7 +234,13 @@ function jumpToRecord(index,fromPager=false){
   if(s.stage!=="review"||s.paused||!el||el.dataset.episode!==s.cards[index]?.id)return;
   app.querySelectorAll(".record[data-episode]").forEach(other=>other.hidden=other!==el);
   app.querySelectorAll("button.journey-stop").forEach(b=>b.setAttribute("aria-pressed",String(b.getAttribute("aria-controls")===el.id)));
-  app.querySelectorAll(".profileRow").forEach((row,i)=>row.classList.toggle("here",s.profile[i].chosen.includes(s.cards[index].activity_id)));
+  const current=episodeParts(s.cards[index]),all=s.cards.flatMap(episodeParts);
+  app.querySelectorAll(".profileRow").forEach(row=>{
+    const cue=current.find(it=>it.code===row.dataset.code);
+    row.classList.toggle("here",!!cue);
+    const label=cue||all.find(it=>it.code===row.dataset.code);
+    if(label)row.querySelector(".workCue").textContent=label.tag;
+  });
   const last=s.cards.length-1;
   if(last>0){
     $("trip-back").disabled=index===0;
@@ -311,32 +317,70 @@ const taskNames=["安装维修","查找原因","图形设计","教人做事","�
 function taskRow(id){
   return s.profile.findIndex(row=>row.offered.includes(id));
 }
-function eligibleOptions(row){
-  // Same denominator as 活动选择.csv. A missed round is not a rejection.
-  const chosen=new Set(s.profile.flatMap(r=>r.chosen));
-  return c.tasks.filter(t=>t.options.some(o=>chosen.has(o.activity_id)))
-    .flatMap(t=>t.options.filter(o=>row.offered.includes(o.activity_id)));
+// Each tuple names a required, confirmed operation in the selected route.
+// These are illustrative links to work content, not additive weights.
+// Two steps can reflect the same activity. Never turn retries into evidence.
+const workParts={
+  K17:[["R","接电量表","摆好测试电池"],["I","对比用电变化","对比两次测试"],["R","更换整块电池","组合两块电池"]],
+  K42:[["C","对齐闪光时间","对齐启停时间"],["I","查变暗时的警报","查加速时的警报"],["R","断开故障线路","断开故障线路"]],
+  K08:[["A","画窗边的线路","画槽里的线路"],["R","试线路能否通电","试线路能否通电"],["A","画出方向箭头","标明进出位置"]],
+  K31:[["C","清理重复单据","清理重复单据"],["C","按线路排单","先放核对单"],["C","标明已查项目","附上原始读数"]],
+  K25:[["C","核对相同信息","核对不符信息"],["S","示范核对箱号","示范核对箱号"],["S","提示易错数字","陪新人再练一次"]],
+  K53:[["E","商量借人时间","商量借车时间"],["E","协调清点人手","安排车辆保养"],["E","约定返回时间","请另一组支援"]],
+  K14:[["C","核对检查进度","核对检查进度"],["C","甲组三箱，乙组一箱","按两箱一组分货"],["C","按去向盖章","按组整理清单"]],
+  K66:[["R","安装滚筒","连接传送带"],["R","调平试送","调平试送"],["R","调挡板再试送","调整装载再试送"]],
+  K37:[["C","给消息排序","整理消息来源"],["I","查涨潮后的消息","核实两条消息"],["C","标明核对时间","附上信息出处"]],
+  K72:[["A","规划路线图","安排路牌位置"],["A","设计路线标记","设计路牌标记"],["A","突出能走的路","突出要避开的路"]],
+  K49:[["S","指出易错路口","教人辨认通知"],["S","带新人认路","带新人认路"],["S","陪新人走回程","留下认路提示"]],
+  K20:[["E","分配准备工作","分配准备工作"],["E","安排鲜鱼先走","安排仪器先走"],["E","调度临时车次","安排加快装卸"]]
+};
+function helpFor(card){
+  const event=c.tasks.findIndex(t=>t.event_id===card.event_id);
+  return card.relay?.pick?c.relay[event][card.relay.pick]:null;
+}
+function episodeParts(card){
+  const rows=[],id=card.activity_id,{plan,change,frames}=card.recap;
+  const add=(code,tag,at,what)=>rows.push({code,tag,at,what,id});
+  for(const [n,frame] of frames.entries()){
+    const [code,a,b]=workParts[id][n];
+    add(code,(n===2?change==="X":plan==="A")?a:b,card.title,frame.title);
+    // The following links require their own concrete task content in that route.
+    if(id==="K42"&&n===2)add("I",change==="X"?"查仪表读数":"查当班记录",card.title,frame.title);
+    if(id==="K08"&&n===1)add("A","搭配线条和颜色",card.title,frame.title);
+    if(id==="K49"&&n===0&&plan==="B")add("C","筛选有效通知",card.title,frame.title);
+  }
+  const job=helpFor(card);
+  if(job)for(const [n,ans] of card.relay.answers.entries()){
+    const step=job.steps[n];
+    if(ans===step.correct)add(job.code,job.code==="S"&&n===1?"纠正灯号顺序":step.title,job.title,step.title+" · "+step.tiles["abc".indexOf(ans)]);
+  }
+  return rows;
+}
+function localParts(card){
+  const list=episodeParts(card),byCode=new Map();
+  for(const item of list)byCode.set(item.code,item.tag);
+  return [...byCode.values()];
 }
 function activityProfilePanel(activeId){
-  const rows=s.profile.map((row,d)=>{
-    const options=eligibleOptions(row),n=options.length,k=row.chosen.length;
-    const ticks=options.map(o=>`<i class="${row.chosen.includes(o.activity_id)?"picked":"free"}"></i>`).join("");
-    const why=options.map(o=>{
-      const id=o.activity_id;
-      const tag=row.finished.includes(id)?"选定，三步完成":row.chosen.includes(id)?"选定，未完成":
-        row.opened.includes(id)?"打开过，没选":"可选，没选";
-      return `<li><b>${esc(o.title)}</b><span>${tag}</span></li>`;
+  const rows=interests.map(([label,eg],d)=>{
+    const code="RIASEC"[d],parts=s.cards.flatMap(card=>episodeParts(card).filter(it=>it.code===code));
+    const related=s.cards.filter(card=>parts.some(it=>it.id===card.activity_id));
+    const cue=parts.find(it=>it.id===activeId)||parts[0];
+    const why=related.map(card=>{
+      const items=parts.filter(it=>it.id===card.activity_id);
+      const actor=card.actor==="system"?"你选择，系统演示":"你亲手操作";
+      return `<div><b>${esc(card.title)} · ${actor}</b>${items.map(it=>`<p>${it.at!==card.title?'帮同伴 · ':''}${esc(it.what)}</p>`).join("")}</div>`;
     }).join("");
-    return `<details class="profileRow${row.chosen.includes(activeId)?" here":""}" data-code="${row.code}">
-      <summary><span class="typeCell"><b>${interests[d][0]}</b><small>${taskNames[d]}</small></span>
+    return `<details class="profileRow${parts.some(it=>it.id===activeId)?" here":""}" data-code="${code}">
+      <summary><span class="typeCell"><b>${label}</b><small>${taskNames[d]}</small></span>
         <span class="selfNum">${s.scores[d]}<small> / 20</small><meter min="0" max="20" value="${s.scores[d]}" aria-label="问卷自评"></meter></span>
-        <span class="choiceNum">${n?k+'<small> / '+n+'</small>':'—'}<span class="choiceTicks" aria-hidden="true">${ticks}</span></span>
-      </summary><div class="source-list">问卷包括${interests[d][1]}等活动。${why?`<ul>${why}</ul>`:"这次没有可比较的选择。"}</div></details>`;
+        <span class="workCue${parts.length?'':' missing'}">${parts.length?esc(cue.tag):'暂无对应经历'}</span>
+      </summary><div class="source-list">${why||'这次没有记录到可对照的步骤。'}<div>问卷举例　${esc(eg)}</div></div></details>`;
   }).join("");
-  return `<aside class="sideProfile" aria-label="问卷分数与任务选择次数">
-    <div class="profileHead"><b>活动类型</b><b>问卷自评</b><b>任务选择</b></div>${rows}
-    <div class="profileNote"><b>点一行看任务。</b> 右列是选中次数 / 可选次数。没选不代表不喜欢。</div>
-    <details class="calc-note"><summary>为什么分开看？</summary>问卷每类满分 20。任务只统计选定了工作的关卡，每项按主要工作归入一类。可选不表示看过。次数和问卷分数不能直接相减。</details>
+  return `<aside class="sideProfile" aria-label="问卷自评和工作内容">
+    <div class="profileHead"><b>活动类型</b><b>问卷自评</b><b>这次涉及的工作</b></div>${rows}
+    <div class="profileNote"><b>点一行看全部步骤。</b> 同一件事可能涉及几类工作。没有记录不代表不喜欢。</div>
+    <details class="calc-note"><summary>为什么一件事会出现在几行？</summary>只有问卷计分。右边按步骤的工作内容举例，包含为完成任务必须做的事。选一种方案不代表喜欢其中的每一步。你也可以有不同的理解。</details>
   </aside>`;
 }
 function forkContent(card,point){
@@ -345,13 +389,22 @@ function forkContent(card,point){
   const box=(picked,title,meaning,result,tag='')=>`<div class="fork-option${picked?' actual':''}">
     <div><small>${picked?"你的选择":"如果改选"}${tag}</small><strong>${esc(title)}</strong></div>
     <span>${esc(meaning)}</span>${result?`<p>${esc(result)}</p>`:""}</div>`;
+  if(point==="relay"){
+    const job=helpFor(card),r=c.relay[c.tasks.findIndex(t=>t.event_id===card.event_id)];
+    const other=r[card.relay.pick==="L"?"R":"L"];
+    const actual=card.relay.shown?job.result:card.relay.answers.length===2?"两步已结束，未记录结果画面。":"没有完成这项工作。";
+    const how=card.relay.answers.map((ans,n)=>job.steps[n].tiles["abc".indexOf(ans)]).join(" → ");
+    const tail=how?(card.actor==="system"?"系统演示　":"你的操作　")+esc(how):"记录中只有这次选择。";
+    return `<div class="fork-grid">${box(true,job.title,job.focus,actual)}${box(false,other.title,other.focus,other.result)}</div>
+      <p class="fork-note">${tail}</p>`;
+  }
   if(point==="activity"){
     const options=c.tasks.find(t=>t.event_id===card.event_id).options.filter(o=>taskRow(o.activity_id)>=0);
     const cells=options.map(o=>{
-      const key=o.activity_id,dim=taskRow(key);
-      return box(key===id,o.title,o.goal_contribution,""," · "+interests[dim][0]+" +1");
+      const key=o.activity_id;
+      return box(key===id,o.title,o.goal_contribution,"");
     });
-    return `<div class="fork-grid all-paths">${cells.join("")}</div><p class="fork-note">每关只记 1 次。选别的工作，这 1 次就记到另一类。</p>`;
+    return `<div class="fork-grid all-paths">${cells.join("")}</div><p class="fork-note">四种工作都能帮到方舟，各自解决的问题不同。</p>`;
   }
   const first=point==="plan", key=first?plan:change, alt=({A:"B",B:"A",X:"Y",Y:"X"})[key];
   const options=first?lab.plans:lab.changes;
@@ -363,7 +416,7 @@ function forkContent(card,point){
   };
   const note=first?"两种做法都服务于同一个目标。":"两种调整都从「"+esc(lab.plans[plan].title)+"」开始。";
   const issue=!first&&facts.has("遇到的问题")?`<p class="route-issue">当时遇到的问题　${esc(facts.get("遇到的问题"))}</p>`:"";
-  return `${issue}<div class="fork-grid">${show(key,true)}${show(alt,false)}</div><p class="fork-note">${note} 换做法不会增加选择次数。</p>`;
+  return `${issue}<div class="fork-grid">${show(key,true)}${show(alt,false)}</div><p class="fork-note">${note}</p>`;
 }
 function openFork(i,point){
   const el=$("trip-"+i),card=s.cards[i];
@@ -375,23 +428,24 @@ function openFork(i,point){
   act("branchShown",{cardId:card.id,point},true);
 }
 function routeRecord(card,i){
-  const id=card.activity_id,dim=taskRow(id),f=routeFocus[id],{plan,change}=card.recap;
+  const {plan}=card.recap;
   const facts=new Map(card.facts),summary=facts.get("帮上了什么忙")||facts.get("进度");
-  const active="activity";
-  const tabs=[["activity","选哪项工作"],["plan","先怎么做"],["change","遇到问题后"]]
-    .filter(([key])=>key==="activity"||card.recap[key]).map(([key,label],no)=>
+  const active=plan?"plan":"activity";
+  const tabs=[["activity","选哪项工作"],["plan","先怎么做"],["change","怎么调整"],["relay","帮同伴"]]
+    .filter(([key])=>key==="activity"||card.recap[key]||(key==="relay"&&card.relay?.pick)).map(([key,label],no)=>
       `<button type="button" data-point="${key}" aria-pressed="${active===key}" onclick="openFork(${i},'${key}')">${no+1}　${label}</button>`).join("");
+  const crew=helpFor(card), labels=localParts(card);
   const real=card.example?`<p>现实中也有类似的工作。${esc(card.example)}</p>`:"";
   const decisions=Array.from(facts).filter(([k])=>["你先选了","你接着选了","遇到的问题","帮上了什么忙","进度"].includes(k)).map(([k,v])=>`<div class="fact${k==="帮上了什么忙"?" outcome":""}"><dt>${esc(({"帮上了什么忙":"结果","你先选了":"先选了","你接着选了":"接着选了"})[k]||k)}</dt><dd>${esc(v)}</dd></div>`).join("");
   return `<div class="record" id="trip-${i}" tabindex="-1" role="region" aria-label="${esc(card.title)}" data-episode="${esc(card.id)}"${i?' hidden':''}>
     <div class="route-overview">${recapLens(card,i)}<div class="route-overtext">
-      <div class="route-label"><b>${interests[dim][0]}活动　+1 次</b><span class="rec-mode">${esc(card.method)}</span></div>
-      <h2>${esc(card.title)}<span> · ${esc(f[0])}</span></h2><p>${esc(summary)}</p>
+      <div class="route-label"><b>${esc(labels.length?labels.join(" · "):"已选定工作")}</b><span class="rec-mode">${esc(card.method)}</span></div>
+      <h2>${esc(card.title)}${crew?'<span>　→　'+esc(crew.title)+'</span>':""}</h2><p>${esc(summary)}</p>
     </div></div>
     <div class="branch-panel"><div class="fork-tabs" role="group" aria-label="逐步对照不同选项">${tabs}</div>
       <div class="fork-content" aria-live="polite">${forkContent(card,active)}</div>
     </div>
-    <details class="trip-facts"><summary>${real?"看完整经过和现实例子":"看已记录的选择"}</summary><dl class="facts">${decisions}</dl>${real}</details>
+    <details class="trip-facts"><summary>${real?"看完整经过和现实例子":"看已记录的选择"}</summary><dl class="facts">${decisions}</dl>${real}${crew?'<p>帮同伴　'+esc(crew.title)+'。 '+esc(card.relay.shown?crew.result:"没有记录到结果展示。")+'</p>':""}</details>
   </div>`;
 }
 function review(){
@@ -402,18 +456,29 @@ function review(){
   const pager=s.cards.length>1?`<div class="trip-pager"><button type="button" id="trip-back" disabled onclick="turnRecord(-1)">上一段</button>
     <span id="trip-now" aria-live="polite">1 / ${s.cards.length}</span>
     <button type="button" id="trip-next" onclick="turnRecord(1)">下一段</button></div>`:"";
-  return `<div class="trip-head"><h1>问卷里喜欢什么，任务里选了什么？</h1><p>点 1、2、3 看每一步换个选项会怎样。</p></div>
+  return `<div class="trip-head"><h1>问卷里喜欢的事，这次遇到了吗？</h1><p>选一段看细节。左边高亮的几行都和这段有关。</p></div>
     ${journey()}<div class="route-grid">${activityProfilePanel(s.cards[0]?.activity_id)}
       <section class="rec-tasks" aria-label="逐步对照">${cards}${pager}</section></div>
     <nav class="actions route-actions"><small>最多 ${max}，看图时继续计时。假设的选项不会改动记录。如有记录错误，请告诉实验员。</small>
     ${go(s.cards.some(card=>card.work)?"继续，比较感受":"进入独立写作","write")}</nav>${license()}`;
 }
 function profileComparison(){
-  const max=Math.max(...s.scores);
-  const high=interests.filter((_,i)=>s.scores[i]===max).map(([name])=>name);
-  const lead=high.length===6?"六类都是 "+max+" 分":high.join("、")+(high.length>1?" 并列最高":" 最高")+"（"+max+" 分）";
-  const picks=s.profile.flatMap(({chosen},d)=>chosen.length?[interests[d][0]+" "+chosen.length+" 次"]:[]);
-  return `<div class="paired-lines"><div><b>问卷自评</b><span>${esc(lead)}</span></div><div><b>任务选择</b><span>${esc(picks.join("、"))}</span></div></div>`;
+  const max=Math.max(...s.scores),best=interests.filter((_,d)=>s.scores[d]===max).map(([label])=>label);
+  const lead=best.length===6?"六类都是 "+max+" 分":best.join("、")+(best.length>1?" 并列最高":" 最高")+"（"+max+" 分）";
+  // Prefer repeated, opted-in work from separate events. Required substeps
+  // never turn into a claim that this person sought a type or a higher score.
+  const picked=s.cards.flatMap(card=>{
+    const work=[{code:"RIASEC"[taskRow(card.activity_id)],tag:card.title,id:card.id}];
+    const job=helpFor(card);
+    if(job&&card.relay.answers.length===2)work.push({code:job.code,tag:job.title,id:card.id});
+    return work;
+  });
+  const similar=(a,b)=>a.id!==b.id&&a.code===b.code;
+  const first=picked.find(a=>picked.some(b=>similar(a,b)));
+  const second=first&&picked.find(b=>similar(first,b));
+  const together=first?`「${first.tag}」和「${second.tag}」都涉及${taskNames["RIASEC".indexOf(first.code)]}。`:
+    s.cards.map(card=>helpFor(card)&&card.relay.answers.length===2?helpFor(card).title:card.title).join("、");
+  return `<div class="paired-lines"><div><b>问卷自评</b><span>${esc(lead)}</span></div><div><b>${first?"两段经历":"你选过的事"}</b><span>${esc(together)}</span></div></div>`;
 }
 function judgmentPage(a,title){
   if(!validProfile())return "<h1>暂时无法显示自评</h1><p>请联系主持人核对本场资料。</p>";
@@ -430,31 +495,32 @@ function judgmentPage(a,title){
     '</nav></section></div>';
 }
 
-// P7. Shared prompts before writing. Keep both the task comparison and its source separate from the writing screen.
+// P8. Shared prompts before writing. Keep both the task comparison and its source separate from the writing screen.
 // Each reference is a fixed one-based questionnaire item, chosen for its
 // activity content, never selected by a participant's rating or an outcome.
 // The questionnaire key is unchanged. Activity counts never modify the self-rating.
-// [reference, shared activity, concrete difference, part A, part B]
+// [reference, shared activity, concrete difference]. Parts come from the selected route.
 const compareGuide = Object.freeze({
-  K17:[7, "动手修好设备", "修家电可能要拆开机器。这次只需找出哪边电量不够，再换电池。", "找出哪边电量不够", "换好电池再试灯"],
-  K42:[26, "分析记录，寻找线索", "预报天气要推测接下来会发生什么。这次要查清已经发生的故障。", "把两份记录的时间对齐", "查出哪条线路有问题"],
-  K08:[21, "把想法画出来", "舞台布景要营造气氛。这次画线和做标记，是为了让别人看懂怎么接线。", "设计线路怎么走", "用标记把路线画清楚"],
-  K31:[30, "整理资料，方便别人接手", "分邮件要把东西送对地方。这次整理检查单，是为了让同事知道先查哪一项。", "给单据分类", "安排检查顺序"],
-  K25:[28, "把方法教给别人", "给一班学生上课，和单独带一位新人核对箱号，面对的人数和要教的内容都不同。", "示范怎样核对箱号", "帮阿禾发现容易分错的地方"],
-  K53:[17, "和别人商量合作条件", "谈合同要商定双方的条件。这次要商量谁能腾出人手或推车。", "安排借人或借车的时间", "商量双方都能接受的办法"],
-  K14:[24, "逐项核对物资", "盘点要查清还有多少物资。这次要核对检查结果，把箱子分给两组人。", "核对每箱的检查结果", "按组分配箱子"],
-  K66:[13, "把零件装到合适的位置", "组装电子零件重在把零件接好。这次还要试送箱子，想办法让箱子不再跑偏。", "动手装配零件", "边试送边调整"],
-  K37:[8, "对照信息，判断原因或现状", "研究水污染可能要长期调查。这次要从互相矛盾的消息里判断哪条路能走。", "理清消息的时间或来源", "判断哪条路能走"],
-  K72:[21, "用画面传达信息", "舞台布景用画面讲故事。这次画图，是为了让接班的人一眼看懂路线。", "设计路线图的布局", "设计醒目的指路标记"],
-  K49:[28, "帮助别人学会一件事", "给一班学生上课，和陪一个人认路，交流的方式和场合不同。", "带阿禾找出能走的路", "帮她认清回去的方向"],
-  K20:[5, "协调人手和工作安排", "管理部门涉及许多长期安排。这次要排好四班车，还要想办法腾出车来应急。", "弄清各方的需要", "协调发车的先后顺序"],
+  K17:[7, "动手修好设备", "修家电可能要拆开机器。这次只需找出哪边电量不够，再换电池。"],
+  K42:[26, "分析记录，寻找线索", "预报天气要推测接下来会发生什么。这次要查清已经发生的故障。"],
+  K08:[21, "把想法画出来", "舞台布景要营造气氛。这次画线和做标记，是为了让别人看懂怎么接线。"],
+  K31:[30, "整理资料，方便别人接手", "分邮件要把东西送对地方。这次整理检查单，是为了让同事知道先查哪一项。"],
+  K25:[28, "把方法教给别人", "给一班学生上课，和单独带一位新人核对箱号，面对的人数和要教的内容都不同。"],
+  K53:[17, "和别人商量合作条件", "谈合同要商定双方的条件。这次要商量谁能腾出人手或推车。"],
+  K14:[24, "逐项核对物资", "盘点要查清还有多少物资。这次要核对检查结果，把箱子分给两组人。"],
+  K66:[13, "把零件装到合适的位置", "组装电子零件重在把零件接好。这次还要试送箱子，想办法让箱子不再跑偏。"],
+  K37:[8, "对照信息，判断原因或现状", "研究水污染可能要长期调查。这次要从互相矛盾的消息里判断哪条路能走。"],
+  K72:[21, "用画面传达信息", "舞台布景用画面讲故事。这次画图，是为了让接班的人一眼看懂路线。"],
+  K49:[28, "帮助别人学会一件事", "给一班学生上课，和陪一个人认路，交流的方式和场合不同。"],
+  K20:[5, "协调人手和工作安排", "管理部门涉及许多长期安排。这次要排好四班车，还要想办法腾出车来应急。"],
 });
 const compareLinks={same:"感觉相近",different:"感觉不同",depends:"要看情况",unrelated:"没什么关系",unclear:"还说不准"};
 const compareNext={yes:"愿意试试",maybe:"还没想好",no:"暂时不想"};
 function compareInfo(card){
   const guide=compareGuide[card.activity_id];
   if(!guide || !card.work || !validProfile())return null;
-  const [num,common,contrast,a,b]=guide, i=num-1,dim=i%6;
+  const [num,common,contrast]=guide, i=num-1,dim=i%6;
+  const focus=routeFocus[card.activity_id],a=focus[1+"ABXY".indexOf(card.recap.plan)],b=focus[1+"ABXY".indexOf(card.recap.change)];
   const raw=Number(s.ratings?.[i]);
   if(!Number.isInteger(raw)||raw<1||raw>5||!c.docs.items[i]||!c.docs.choices[raw-1])return null;
   return {num,common,contrast,a,b,dim,score:s.scores[dim],category:interests[dim][0],
@@ -484,10 +550,10 @@ function compareSet(field,label,opts,example=''){
 function comparePage(){
   const card=s.cards[s.index],g=compareInfo(card),n=s.index+1,total=s.cards.length;
   if(!g)return '<h1>这段记录暂时无法对照</h1><p>请告诉实验员。你可以跳过这段。</p><button id="skipCompare" onclick="saveComparison(true)">跳过这段</button>';
-  const refClass=interests[g.dim][1];
+  const refClass=interests[g.dim][1],crew=helpFor(card);
   const others=c.docs.items.map((item,i)=>i%6===g.dim?
     `<li${i===g.num-1?' class="cmp-current"':''}><span>${esc(item)}</span><b>${esc(c.docs.choices[Number(s.ratings[i])-1])}</b></li>`:"").join("");
-  const choices=compareSet("aspect","这段任务里，哪一部分更吸引你？",{a:g.a,b:g.b,neither:"两项都没吸引我",unsure:"说不准"})+
+  const choices=compareSet("aspect","只看主要工作，哪一部分更吸引你？",{a:g.a,b:g.b,neither:"两项都没吸引我",unsure:"说不准"})+
     compareSet("link","和问卷里这件事相比，你的感受怎样？",compareLinks)+
     compareSet("next","平时有机会，你愿意试试这样的事吗？",compareNext,card.example);
   return `<div class="cmp-title"><h1>这两件事给你的感受一样吗？</h1><strong>第 ${n} 段，共 ${total} 段</strong></div>
@@ -501,13 +567,13 @@ function comparePage(){
       </div>
       <div class="cmp-side cmp-task">
         <div><div class="cmp-label">这次的经历<span>${esc(card.method)}</span></div>
-          <h2>${esc(card.title)}</h2><p>${esc(card.work)}</p><div class="cmp-count">${esc(g.category)}活动　选了 ${s.profile[g.dim].chosen.length} 次 / 可选 ${eligibleOptions(s.profile[g.dim]).length} 次</div>
+          <h2>${esc(card.title)}</h2><p>${esc(card.work)}</p>${crew?'<div class="cmp-count">另外选了「'+esc(crew.title)+'」</div>':""}
         </div>${recapLens(card,s.index)}
       </div>
     </div>
     <div class="cmp-bridge"><b>都可能要${esc(g.common)}</b><span>${esc(g.contrast)}</span></div>
     <div class="cmp-fields">${choices}</div>
-    <nav class="cmp-nav"><small>可以不答。再点一次可取消。回答不会改变问卷分数或任务次数。</small>
+    <nav class="cmp-nav"><small>可以不答。再点一次可取消。回答不会改变问卷分数。</small>
       <div><button id="skipCompare" type="button" onclick="saveComparison(true)">跳过这段</button>
       <button id="saveCompare" class="primary" type="button" onclick="saveComparison(false)">${n===total?"查看我的总结":"保存，下一段"} <span aria-hidden="true">→</span></button></div></nav>`;
 }
@@ -553,7 +619,7 @@ function takeawayPage(){
     return `<div class="takeRow">
       <div class="take-q"><small>${gLabel}　${g.score} / 20</small>
         <strong>${esc(g.item)}</strong><span>问卷回答　${esc(g.rating)}</span></div>
-      <div class="take-work"><small>${esc(card.method)}</small><strong>${esc(card.title)}</strong><span>${esc(card.summary)}</span></div>
+      <div class="take-work"><small>${esc(card.method)}</small><strong>${esc(card.title)}</strong>${helpFor(card)?"":"<span>"+esc(card.summary)+"</span>"}${helpFor(card)?'<span class="crew-summary">另选了「'+esc(helpFor(card).title)+'」</span>':""}</div>
       <div class="take-say"><small>我的对照</small><strong>${esc(status)}</strong>${answer?"<span>"+answer+"</span>":""}</div>
     </div>`;
   }).join("");
@@ -563,7 +629,7 @@ function takeawayPage(){
     <div class="route-grid">${activityProfilePanel()}
       <div class="take-overview">${profileComparison()}<p class="take-intro">${description}</p>
       <div class="take-list">${lines}</div>${goal}${prompt}</div></div>
-    <nav class="cmp-nav"><small>两列反映的是自评和这次的选择。下一页独立写作，这些内容将收起。</small>
+    <nav class="cmp-nav"><small>只有问卷计分。是否喜欢这些工作，由你自己判断。下一页独立写作，这些内容将收起。</small>
       <button class="primary" type="button" id="endTakeaway" onclick="act('takeaway')">进入独立写作 <span aria-hidden="true">→</span></button></nav></div>`;
 }
 
@@ -817,6 +883,7 @@ function afterPaint() {
   if (st !== "task") return;
   if (s.step === 2 && !s.change && !s.feedbackShown && $("feedbackNote")) act("feedback", {}, true);
   if (s.step === 3 && !s.displayed && app.querySelector(".finishRow")) act("display", {}, true);
+  if(s.helpAnswers?.length===2 && !s.helpDisplayed && app.querySelector(".relay-done")) act("helpDisplay",{},true);
   if (!$("map") || s.open || s.chosen) return;
   exposure?.disconnect();
   exposure = new IntersectionObserver((entries, observer) => {
